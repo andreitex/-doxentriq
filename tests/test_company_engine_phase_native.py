@@ -84,11 +84,15 @@ def child(base,case):
     # A developer machine may already have the Docker Desktop CLI or system
     # packages. Only the child sees the synthetic fresh engine paths. Keep the
     # real shell, Python interpreter and the utilities used by the stubs.
-    for subdir in ('local','libexec','lib/systemd/system','share/licenses','share/doxentriq-engine'):
+    # Hosted runners can have a writable /usr/share. The installer checks
+    # every ancestor, so isolate the parent as well as the payload paths.
+    for subdir in ('local','libexec','lib/systemd/system','share'):
         target=Path('/usr')/subdir
         if target.is_dir() and not target.is_symlink():
             folder=root/'usr'/subdir
             folder.mkdir(parents=True)
+            if subdir=='share':
+                folder.chmod(0o775 if case=='unsafe-share' else 0o755)
             subprocess.run(['/usr/bin/mount','--bind',str(folder),str(target)],check=True,timeout=10)
     previous=root/'original-bin';previous.mkdir()
     subprocess.run(['/usr/bin/mount','--bind','/usr/bin',str(previous)],check=True,timeout=10)
@@ -207,6 +211,13 @@ class PhaseTests(unittest.TestCase):
             result=subprocess.run(['/usr/bin/unshare','--mount','--propagation','private','/usr/bin/python3','-I','-B',str(Path(__file__).resolve()),'--child',str(root),case],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','HOME':'/root','LC_ALL':'C'},timeout=40)
             self.assertEqual(result.returncode,0,result.stderr.decode());self.assertEqual(Path('/proc/self/mountinfo').read_bytes(),before)
             return json.loads(result.stdout)
+    def test_writable_share_parent_stops_before_package_install(self):
+        r=self.phase('unsafe-share')
+        self.assertNotEqual(r['exitCode'],0)
+        self.assertIn('Existing or unsafe runtime path: /usr/share.',r['stderr'])
+        self.assertNotIn('distro-prerequisites',r['events'])
+        self.assertNotIn('company-install',r['events'])
+
     def test_success_checks_payload_before_exact_policies_and_keeps_runtime_gated(self):
         r=self.phase('success');self.assertEqual(r['exitCode'],0,r['stderr']);events=r['events']
         self.assertLess(events.index('fingerprint'),events.index('private-key-import'));self.assertLess(events.index('signature'),events.index('global-key-import'));self.assertLess(events.index('company-install'),events.index('payload'))
