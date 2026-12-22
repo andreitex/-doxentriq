@@ -6,6 +6,7 @@ import type { AppRecord, JobRecord } from './types.js';
 import { validatedGenerationConnections, type GenerationConnectionInventory } from './connection-context.js';
 import { validatedIntegrationResearch, type IntegrationResearchContext } from './research-context.js';
 import { postModelRequest, modelUsage } from './model-http.js';
+import { claudeResponseSchema, ModelSchemaUnavailable } from './model-schema.js';
 import { selectPreviousSource, selectedPreviousFiles, validatedPreviousSourceSelection, previousSourceInventory, unreviewedExistingArtifactChanges, proposedJsonContract, type PreviousSourceSelection, type SourceSelectionInput } from './source-selection.js';
 
 const modelSchema=z.object({id:z.string().min(1),provider:z.enum(['openai','anthropic']),tier:z.enum(['economy','balanced','strong']),inputUsdPerMillion:z.number().positive(),outputUsdPerMillion:z.number().positive(),cachedInputUsdPerMillion:z.number().nonnegative(),cacheWriteUsdPerMillion:z.number().positive(),effort:z.string().min(1),qualified:z.boolean(),maxInputTokens:z.number().int().positive(),maxOutputTokens:z.number().int().positive()}).strict();
@@ -42,20 +43,29 @@ export class ModelGateway{
     if(now.getTime()-catalogTime>31*86400000||catalogTime>now.getTime()+60000)throw new Error('Model pricing catalog is stale or invalid; company review is required before further spending');
     const knownSecrets=[...new Set([...Object.values(this.config.apiKeys),...(this.config.redactionSecrets??[])].filter((v):v is string=>typeof v==='string').flatMap(value=>[value,JSON.stringify(value).slice(1,-1)]))];
     const system=redact(input.system,knownSecrets),prompt=redact(input.prompt,knownSecrets);
-    // Serialize exactly once before reserving. The dispatched schema must be
-    // the same bytes counted here, even if the original object later changes.
+    // Snapshot the caller once. Prepare each provider's immutable wire schema
+    // before reserving so added constraint hints are included in its cost.
     const suppliedSchema=input.schema,maxOutputTokens=input.maxOutputTokens??16384;
     const schemaText=JSON.stringify(suppliedSchema??{});
     if(typeof schemaText!=='string')throw new Error('Model response schema could not be serialized; no spending was reserved');
-    const schema=suppliedSchema===undefined?undefined:JSON.parse(schemaText) as Record<string,unknown>;
-    // Compare the cost of this bounded request, rather than equally weighting input/output prices.
-    const inputBound=Buffer.byteLength(system+prompt+schemaText,'utf8')+2048;
-    const estimate=(model:ModelDefinition)=>(inputBound*Math.max(model.inputUsdPerMillion,model.cacheWriteUsdPerMillion,model.cachedInputUsdPerMillion)+Math.min(maxOutputTokens,model.maxOutputTokens)*model.outputUsdPerMillion)/1e6;
+    const capturedSchema=suppliedSchema===undefined?undefined:JSON.parse(schemaText) as Record<string,unknown>;
     const candidates=this.candidates(input.stage,input.allowUnqualified);if(!candidates.length)throw new Error('No configured, locally qualified model is available for this development stage');
+    const wire=new Map<ModelDefinition['provider'],{schema:Record<string,unknown>|undefined;inputBound:number}>();
+    for(const provider of new Set(candidates.map(model=>model.provider))){
+      try{
+        const schema=provider==='anthropic'&&capturedSchema!==undefined?claudeResponseSchema(capturedSchema):capturedSchema;
+        const text=provider==='openai'?schemaText:JSON.stringify(schema??{});
+        wire.set(provider,{schema,inputBound:Buffer.byteLength(system+prompt+text,'utf8')+2048});
+      }catch(error){if(!(error instanceof ModelSchemaUnavailable))throw error;}
+    }
+    const compatible=candidates.filter(model=>wire.has(model.provider));if(!compatible.length)throw new ModelSchemaUnavailable();
+    // Compare the cost of this bounded request, rather than equally weighting input/output prices.
+    const estimate=(model:ModelDefinition)=>(wire.get(model.provider)!.inputBound*Math.max(model.inputUsdPerMillion,model.cacheWriteUsdPerMillion,model.cachedInputUsdPerMillion)+Math.min(maxOutputTokens,model.maxOutputTokens)*model.outputUsdPerMillion)/1e6;
     // Context-ineligible entries cannot consume the three permitted provider attempts.
-    const models=candidates.filter(model=>inputBound<=Math.min(model.maxInputTokens,90000)).sort((a,b)=>estimate(a)-estimate(b));if(!models.length)throw new Error('The request is too large for the approved context limit');
+    const models=compatible.filter(model=>wire.get(model.provider)!.inputBound<=Math.min(model.maxInputTokens,90000)).sort((a,b)=>estimate(a)-estimate(b));if(!models.length)throw new Error('The request is too large for the approved context limit');
     let lastError:Error|undefined;
     for(const model of models.slice(0,3)){
+      const {schema,inputBound}=wire.get(model.provider)!;
       // UTF-8 bytes form a conservative upper bound for text tokenization, including schema overhead.
       const outputLimit=Math.min(maxOutputTokens,model.maxOutputTokens);
       const reservation=await budget.reserve((inputBound*Math.max(model.inputUsdPerMillion,model.cacheWriteUsdPerMillion,model.cachedInputUsdPerMillion)+outputLimit*model.outputUsdPerMillion)/1e6);

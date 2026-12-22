@@ -14,7 +14,9 @@ export function Modal({ title, description, children, onClose, busy = false, wid
     const previous = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    dialog.current?.querySelector<HTMLElement>('[data-autofocus], input, button')?.focus();
+    const initialFocus = dialog.current?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)')
+      ?? dialog.current?.querySelector<HTMLElement>('input:not(:disabled), button:not(:disabled)');
+    initialFocus?.focus();
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy) close.current();
       if (event.key !== 'Tab') return;

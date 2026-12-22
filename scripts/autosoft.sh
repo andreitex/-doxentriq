@@ -16,6 +16,7 @@ These host commands are for the IT operator of an existing installation.
   grow TOTAL_GIB                 Enlarge encrypted storage; shrinking is refused
   security                       Check platform and host security
   certificates                   Renew HTTPS certificates
+  certificate-status             Show protected renewal records without resuming
   backup                         Create a recovery point
   backup-recovery-status         Inspect an interrupted backup operation
   backup-recovery-resume         Continue a recoverable backup operation
@@ -167,8 +168,10 @@ def recover(run=command):
     require(state() == (value, receipt, before), 'Recovery inputs changed; retain the current state for IT review.')
     marker = data / '.autosoft-encrypted'
     require(protected(marker)[0] == data.stat().st_dev, 'Encrypted installation marker is missing or outside the data mount.')
-    print('Existing encrypted data mounted. Run autosoft check before starting a completed installation. '
-          'An incomplete installation requires IT review of its retained stage records. No services were started.')
+    print('Existing encrypted data mounted. No services were started. '
+          'Run sudo autosoft installation-status to inspect the saved records. '
+          'Have IT verify the journal mount, quotas and startup dependencies before resuming services. '
+          'The full check also needs Docker and the build mount.')
 
 if __name__ == '__main__':
     try:
@@ -179,10 +182,14 @@ if __name__ == '__main__':
         raise SystemExit(1)
 DOXENTRIQ_STORAGE_RECOVERY
 fi
+# The foundation worker inserts the authenticated read-only diagnostic here
+# in the installed command, before any use of the encrypted source tree.
+# DOXENTRIQ_OFFLINE_STATUS
 if [[ -L "${BASH_SOURCE[0]}" ]]; then SELF=$(readlink -f -- "${BASH_SOURCE[0]}"); else SELF=${BASH_SOURCE[0]}; fi
 SCRIPT_DIR=$(cd -- "$(dirname -- "$SELF")" && pwd)
-if [[ ! -f "$SCRIPT_DIR/lib.sh" ]]; then
-  INSTALL_ROOT=$(python3 -c 'import json;print(json.load(open("/etc/autosoft/installation.json"))["install_root"])')
+# The standalone host copy must never select an adjacent, unrelated lib.sh.
+if [[ "${SELF##*/}" == autosoft || ! -f "$SCRIPT_DIR/lib.sh" ]]; then
+  INSTALL_ROOT=$(python3 -I -B -c 'import json;print(json.load(open("/etc/autosoft/installation.json"))["install_root"])')
   SCRIPT_DIR="$INSTALL_ROOT/scripts"
 fi
 if [[ "${1:-}" = installation-status ]]; then
@@ -191,21 +198,158 @@ if [[ "${1:-}" = installation-status ]]; then
 fi
 source "$SCRIPT_DIR/lib.sh"
 require_root
+
+service_status() {
+  # Include stopped containers. Never print Docker commands, labels or raw
+  # errors. JSON quoting keeps a label containing newlines on a single row.
+  local rows row name state issue=0
+  local pattern='^"([a-z-]+)" (running|paused|restarting|created|exited|removing|dead) '
+  local services='mysql redis rabbitmq registry keycloak dependency-proxy otel prometheus loki grafana packager broker control worker caddy'
+  local -A states=()
+  if ! rows=$(docker --host unix:///run/docker.sock container ls --all \
+      --filter label=com.docker.compose.project=autosoft \
+      --format '{{json (.Label "com.docker.compose.service")}} {{.State}} {{.Status}}' 2>/dev/null); then
+    printf '%s\n' 'Cannot check container status. Ask IT to inspect Docker and the HTTPS listener.' >&2
+    return 1
+  fi
+  while IFS= read -r row; do
+    if [[ ! $row =~ $pattern ]]; then issue=1; continue; fi
+    name=${BASH_REMATCH[1]}; state=${BASH_REMATCH[2]}
+    if [[ " $services " != *" $name "* ]]; then issue=1; continue; fi
+    case "$row" in
+      *' (unhealthy)') state=unhealthy ;;
+      *' (health: starting)') state=starting ;;
+    esac
+    if [[ -n ${states[$name]:-} ]]; then state=ambiguous; fi
+    states[$name]=$state
+  done <<< "$rows"
+  printf '%s\n' 'Container status (HTTPS reachability is not tested)'
+  for name in $services; do
+    state=${states[$name]:-missing}
+    printf '  %-18s %s\n' "$name" "$state"
+    if [[ $state != running && $name != caddy ]]; then issue=1; fi
+  done
+  if [[ $issue = 0 && ( ${states[caddy]:-} = exited || ${states[caddy]:-} = created ) ]]; then
+    printf '%s\n' 'Caddy is stopped. If unexpected, ask IT to check the listener and journal before using the installed start command.' >&2
+    return 1
+  elif [[ $issue = 1 || ${states[caddy]:-} != running ]]; then
+    printf '%s\n' 'Service status is incomplete or degraded. Ask IT to inspect the containers and HTTPS listener.' >&2
+    return 1
+  fi
+}
+
 case "${1:-status}" in
   *)
     load_installation
+    # Company installs never use Compose for maintenance. Check both the
+    # recorded root and the encrypted layout so a missing unit or stale root
+    # cannot select legacy startup. The guarded branch rejects extra options.
+    case "${1:-}" in
+      start|stop)
+        if [[ "$INSTALL_ROOT/" == */company/host-releases/* ||
+              -e "$DATA_DIR/company/host-releases" || -L "$DATA_DIR/company/host-releases" ]]; then
+          set -- "boot-$1" "${@:2}"
+        fi
+        ;;
+    esac
     case "${1:-status}" in
       start) validate_startup; compose up -d --wait --wait-timeout 300 ;;
       stop) compose stop ;;
-      status) verify_runtime_storage; compose ps; df -h "$DATA_DIR"; systemctl list-timers 'autosoft-*' --no-pager ;;
+      boot-start|boot-stop)
+        [[ $# = 1 ]] || die 'Boot orchestration accepts no caller options.'
+        # Retained service control is not a new install or an AI spending
+        # decision. load_installation already verified the encrypted mount.
+        verify_runtime_storage
+        python3 -I -B - "$1" "$DATA_DIR" "$INSTALL_ROOT" <<'DOXENTRIQ_RETAINED_BOOT'
+import base64,fcntl,hashlib,json,os,re,stat,sys,time,types
+from contextlib import ExitStack
+from pathlib import PurePosixPath
+
+def require(value):
+    if not value:raise ValueError('Retained platform boot state is unconfirmed; ask IT to reconcile it')
+def canonical(v):return (json.dumps(v,sort_keys=True,separators=(',',':'),allow_nan=False)+'\n').encode('ascii')
+def pairs(rows):
+    result={}
+    for k,v in rows:require(k not in result);result[k]=v
+    return result
+def identity(s):return tuple(getattr(s,k)for k in('st_dev','st_ino','st_mode','st_uid','st_gid','st_nlink','st_size','st_mtime_ns','st_ctime_ns'))
+require(sys.flags.isolated and sys.dont_write_bytecode and os.geteuid()==os.getegid()==0 and len(sys.argv)==4)
+mode,data,root=sys.argv[1:];require(mode in('boot-start','boot-stop'))
+for path in(data,root):require(re.fullmatch(r'/[A-Za-z0-9_./-]+',path)and all(p not in('','.','..')for p in path.split('/')[1:]))
+deadline=time.monotonic()+1800
+with ExitStack()as stack:
+    held=[];parents=[]
+    service_files={data+'/public-tls/server.crt',data+'/secrets/runtime/redis-admin',data+'/secrets/runtime/registry-password'}
+    service_directories={data+'/public-tls',data+'/secrets/runtime'}
+    def read(path,maximum):
+        require(time.monotonic()<deadline and 0<maximum<=131072 and len(held)<32)
+        fd=None;current=PurePosixPath('/')
+        for part in PurePosixPath(path).parts[:-1]:
+            current=current/part
+            parent=fd;fd=os.open(part,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC,dir_fd=parent)
+            stack.callback(os.close,fd);s=os.fstat(fd);uid=10001 if str(current)in service_directories else 0
+            require(s.st_uid==s.st_gid==uid and not s.st_mode&0o022)
+            if uid:require(stat.S_IMODE(s.st_mode)==0o700)
+            parents.append((parent,part,fd,identity(s)[:5]))
+        name=PurePosixPath(path).name;parent=fd
+        fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=parent);stack.callback(os.close,fd)
+        s=os.fstat(fd);uid=10001 if path in service_files else 0
+        require(stat.S_ISREG(s.st_mode)and s.st_uid==s.st_gid==uid and s.st_nlink==1 and not s.st_mode&0o022 and 0<s.st_size<=maximum)
+        if uid:require(stat.S_IMODE(s.st_mode)==0o600)
+        raw=os.pread(fd,s.st_size+1,0);require(len(raw)==s.st_size)
+        held.append((parent,name,fd,identity(s),raw));check();return raw
+    def check():
+        require(time.monotonic()<deadline and not os.path.lexists('/etc/systemd/system/autosoft.service.d'))
+        for parent,name,fd,before in parents:
+            require(identity(os.fstat(fd))[:5]==before==identity(os.stat(name,dir_fd=parent,follow_symlinks=False))[:5])
+        for parent,name,fd,before,raw in held:
+            require(identity(os.fstat(fd))==before==identity(os.stat(name,dir_fd=parent,follow_symlinks=False))and os.pread(fd,len(raw)+1,0)==raw)
+    unit=read('/etc/systemd/system/autosoft.service',32768)
+    # Serialize manual and systemd start/stop with each other and with
+    # certificate publication. Lock the directory across unit replacement.
+    fcntl.flock(held[-1][0],fcntl.LOCK_EX|fcntl.LOCK_NB);check()
+    require(stat.S_IMODE(held[-1][3][2])==0o644)
+    prefix=b'# DOXENTRIQ_BOOT_BINDING=';lines=unit.splitlines(keepends=True)
+    require(len(lines)>1 and lines[0].startswith(prefix)and unit.count(prefix)==1)
+    captured=base64.b64decode(lines[0][len(prefix):].strip(),validate=True);require(0<len(captured)<=16384)
+    value=json.loads(captured,object_pairs_hook=pairs);require(canonical(value)==captured and value['dataDir']==data and value['installRoot']==root)
+    mount=(data+'/runtime/builds').lstrip('/').replace('-',r'\x2d').replace('/','-')
+    if mount.startswith('.'):mount=r'\x2e'+mount[1:]
+    mount+='.mount'
+    expected=prefix+base64.b64encode(captured)+b'\n'+(
+        '[Unit]\nDescription=Doxentriq retained platform boot orchestration\n'
+        'Requires=docker.service autosoft-quota.service '+mount+'\n'
+        'After=docker.service network-online.target autosoft-quota.service '+mount+'\n'
+        'RequiresMountsFor='+data+'\n[Service]\nType=oneshot\nRemainAfterExit=yes\n'
+        'ExecStart=/bin/bash '+root+'/scripts/autosoft.sh boot-start\n'
+        'ExecStop=/bin/bash '+root+'/scripts/autosoft.sh boot-stop\n'
+        'TimeoutStartSec=1800\nTimeoutStopSec=600\n[Install]\nWantedBy=multi-user.target\n').encode('ascii')
+    require(unit==expected and re.fullmatch('[a-f0-9]{64}',value['releaseSha256']))
+    pin=value['modules']['runtime'];require(set(pin)=={'bytes','sha256'}and type(pin['bytes'])is int and 0<pin['bytes']<=131072 and re.fullmatch('[a-f0-9]{64}',pin['sha256']))
+    path=data+'/company/source-releases/'+value['releaseSha256']+'/source/deploy/installer/company_boot_runtime.py'
+    raw=read(path,131072);require(len(raw)==pin['bytes']and hashlib.sha256(raw).hexdigest()==pin['sha256'])
+    runtime=types.ModuleType('authenticated_boot_runtime');exec(compile(raw,'<authenticated boot runtime>','exec'),runtime.__dict__)
+    require(runtime.unit(value)==unit);result=runtime.entry(mode,value,read,check);check()
+print(json.dumps(result,sort_keys=True))
+DOXENTRIQ_RETAINED_BOOT
+        ;;
+      status)
+        verify_runtime_storage
+        result=0
+        service_status || result=1
+        df -h "$DATA_DIR"
+        systemctl list-timers 'autosoft-*' --no-pager
+        exit "$result"
+        ;;
       check) validate_startup; compose config --quiet ;;
       security) /bin/bash "$INSTALL_ROOT/scripts/security-check.sh" ;;
       certificates) /bin/bash "$INSTALL_ROOT/scripts/certificates.sh" renew ;;
-      backup|backup-recovery-status|backup-recovery-resume|restore-verify|restore-chain-verify|restore-verify-latest|prune-logs|owner-recovery) python3 "$INSTALL_ROOT/scripts/maintenance.py" "${1:-status}" "${2:-}" ;;
+      certificate-status) python3 -I -B "$INSTALL_ROOT/scripts/boot_binding_refresh.py" --status "$DATA_DIR" "$INSTALL_ROOT" ;;
+      backup|backup-recovery-status|backup-recovery-resume|restore-verify|restore-chain-verify|restore-verify-latest|prune-logs|owner-recovery) python3 -B "$INSTALL_ROOT/scripts/maintenance.py" "${1:-status}" "${2:-}" ;;
       grow)
         CAPACITY=${2:-}
         [[ "$CAPACITY" =~ ^[0-9]+$ ]] || die 'Usage: autosoft grow TOTAL_GIB (only enlargement is supported).'
-        STORAGE_FILE=$(python3 -c 'import json;print(json.load(open("/etc/autosoft/installation.json"))["storage_file"])')
+        STORAGE_FILE=$(python3 -I -B -c 'import json;print(json.load(open("/etc/autosoft/installation.json"))["storage_file"])')
         [[ -f "$STORAGE_FILE" && ! -L "$STORAGE_FILE" ]] || die 'Unsafe storage path.'
         CURRENT=$(stat -c %s -- "$STORAGE_FILE")
         TARGET=$((CAPACITY * 1024 * 1024 * 1024))

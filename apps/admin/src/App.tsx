@@ -10,6 +10,7 @@ import Connections from './views/Connections';
 import Security from './views/Security';
 import Telemetry from './views/Telemetry';
 import BudgetApproval from './components/BudgetApproval';
+import NewAppForm, { type NewAppSubmission } from './components/NewAppForm';
 import Access from './views/Access';
 import { RecoveryDisclosure, RecoveryOptIn, recoveryApprovalBody, type RecoveryGrantDraft } from './components/RecoveryConsent';
 import { canRequestEmergencyRollback, EmergencyRiskAcknowledgment, EmergencyRollbackDisclosure, reviewEmergencyRollback } from './components/EmergencyRollback';
@@ -23,17 +24,6 @@ const initialQuery = new URLSearchParams(window.location.search);
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return <div className={`brand ${compact ? 'brand-compact' : ''}`}><span className="brand-mark"><Layers3 size={21} strokeWidth={1.8} /></span><span>Doxentriq<span className="brand-period">.</span></span></div>;
-}
-
-function NewAppDialog({ request, busy, error, onCreate, onClose }: {
-  request?: string; busy: boolean; error?: string; onCreate: (data: { name: string; description: string; kind: AppRecord['kind'] }) => Promise<void>; onClose: () => void;
-}) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState(request ?? '');
-  const [kind, setKind] = useState<AppRecord['kind']>('web');
-  return <Modal title="Create an application" description="Name your app and describe what it should help people do. You can improve it through later requests." onClose={onClose} busy={busy}><form className="form-stack" onSubmit={event => { event.preventDefault(); if (name.trim()) void onCreate({ name: name.trim(), description: description.trim(), kind }); }}>
-    {error && <ErrorBanner message={error} />}<label>Application name<input data-autofocus placeholder="e.g. Team documents" value={name} onChange={event => setName(event.target.value)} required maxLength={100} disabled={busy} /></label><label>Description<textarea placeholder="What should this application help people do?" value={description} onChange={event => setDescription(event.target.value)} rows={4} maxLength={8000} disabled={busy} /></label><label>Application type<select value={kind} onChange={event => setKind(event.target.value as AppRecord['kind'])} disabled={busy}><option value="web">Website or browser app</option><option value="api">API for other software to connect to</option><option value="worker">Background tasks without a page</option><option value="mcp">MCP server for AI tools</option></select></label>{request && <div className="info-strip"><MessageSquare size={18} /><p>Your request will start after the workspace is created.</p></div>}<div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose} disabled={busy}>Cancel</button><button className="button button-primary" type="submit" disabled={busy || !name.trim()}>{busy ? 'Creating…' : request ? 'Create & start request' : 'Create application'}<ArrowRight size={16} /></button></div>
-  </form></Modal>;
 }
 
 function ApprovalDialog({ release, action, app, releases, principal, onClose, onDone }: {
@@ -210,15 +200,18 @@ export default function App() {
     setBusy(true); setError(undefined);
     try { await startJob(app, request, budgetUsd); } catch (failure) { setError(errorMessage(failure)); } finally { setBusy(false); }
   };
-  const create = async (data: { name: string; description: string; kind: AppRecord['kind'] }) => {
+  const create = async ({ application, firstRequest }: NewAppSubmission) => {
     setBusy(true); setCreateError(undefined); setError(undefined);
     try {
-      const response = await api<{ app: AppRecord }>('/apps', { method: 'POST', body: data });
-      const pending = createDialog;
+      const response = await api<{ app: AppRecord }>('/apps', { method: 'POST', body: application });
       setCreatedApp(response.app); setSelectedAppId(response.app.id); setSelectedJobId(null); setAutoSelectJob(false); setView('chat'); setCreateDialog(null); appsResource.refresh();
-      if (pending?.request) {
-        setDrafts(previous => ({ ...previous, [response.app.id]: pending.request!, $new: '' }));
-        try { await startJob(response.app, pending.request, pending.budgetUsd); } catch (failure) { setError(errorMessage(failure)); }
+      if (firstRequest) {
+        setDrafts(previous => ({ ...previous, [response.app.id]: firstRequest.request, $new: '' }));
+        try { await startJob(response.app, firstRequest.request, firstRequest.budgetUsd); }
+        catch (failure) {
+          jobsResource.refresh(); budgetResource.refresh();
+          setError(`${response.app.name} was created. We couldn’t confirm that your first request started. Check Recent requests before sending it again. ${errorMessage(failure)}`);
+        }
       }
     } catch (failure) { setCreateError(errorMessage(failure)); } finally { setBusy(false); }
   };
@@ -259,7 +252,7 @@ export default function App() {
     <a className="skip-link" href="#main-content">Skip to main content</a>
     {sidebarOpen && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
     <aside id="workspace-navigation" className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`} aria-label="Workspace navigation"><div className="sidebar-top"><Brand /><button className="icon-button sidebar-close" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}><X size={19} /></button></div>
-      <button className="new-app-button" onClick={openCreate}><Plus size={18} />New application<span>+</span></button><div className="sidebar-search"><Search size={15} /><input aria-label="Search applications" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find an application…" /></div>
+      <button className="new-app-button" onClick={openCreate}><Plus size={18} />New application<span aria-hidden="true">+</span></button><div className="sidebar-search"><Search size={15} /><input aria-label="Search applications" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find an application…" /></div>
       <div className="sidebar-scroll"><div className="sidebar-section-heading"><span>APPLICATIONS</span><span>{apps.length}</span></div>
         {appsResource.error && <p className="sidebar-error">{appsResource.error}<button onClick={appsResource.refresh}>Retry</button></p>}
         {(appsResource.loading || (!appsResource.data && !appsResource.error)) && apps.length === 0 ? <Loading label="Loading…" /> : apps.length === 0 ? !appsResource.error && appsResource.data && <div className="sidebar-empty"><FolderOpen size={23} /><p>Start with an application.</p><span>Describe an app in Conversation, or choose New application.</span></div> : <nav className="app-list">{apps.filter(item => `${item.name} ${item.description}`.toLowerCase().includes(search.toLowerCase())).map(item => <button key={item.id} className={`app-item ${item.id === selectedAppId ? 'app-item-active' : ''}`} onClick={() => selectApp(item.id)} aria-current={item.id === selectedAppId ? 'page' : undefined}><span className="app-item-icon">{item.kind === 'mcp' || item.kind === 'api' ? <Code2 size={17} /> : <Layers3 size={17} />}</span><span><strong>{item.name}</strong><small>{humanize(item.status)}</small></span><span className={`app-status-dot dot-${item.status}`} /></button>)}</nav>}
@@ -283,7 +276,9 @@ export default function App() {
       </main>
     </div>
     {budgetReview && <BudgetApproval request={budgetReview} onClose={() => setBudgetReview(undefined)} onDone={() => { budgetResource.refresh(); jobsResource.refresh(); void currentJob.refresh(); setNotice('The server applied the approved spending limit.'); }} />}
-    {createDialog && <NewAppDialog request={createDialog.request} busy={busy} error={createError} onCreate={create} onClose={() => setCreateDialog(null)} />}
+    {createDialog && <Modal title="Create an application" description="Choose a name and how people will use your app." onClose={() => setCreateDialog(null)} busy={busy} wide>
+      <NewAppForm request={createDialog.request} budgetUsd={createDialog.budgetUsd} defaultLimitUsd={budgetResource.data?.requestLimitUsd} busy={busy} error={createError} onCreate={create} onClose={() => setCreateDialog(null)} />
+    </Modal>}
     {review && app && session?.principal && <ApprovalDialog release={review.release} action={review.action} app={app} releases={releases} principal={session.principal} onClose={() => setReview(undefined)} onDone={onDeployment} />}
     {cancelDialog && currentJob.job && <Modal title="Cancel this request?" description="The worker will be asked to stop the current development request." onClose={() => setCancelDialog(false)} busy={busy}><p className="modal-copy">Work already performed can remain. After cancellation, review the recorded steps and release status before starting another change.</p><div className="modal-actions"><button className="button button-secondary" onClick={() => setCancelDialog(false)} disabled={busy}>Keep working</button><button className="button button-danger" onClick={() => { void cancel(); }} disabled={busy}>{busy ? 'Cancelling…' : 'Cancel request'}</button></div></Modal>}
     {showNotifications && <Modal title="Workspace notifications" description="Updates and issues reported by your deployment." onClose={() => setShowNotifications(false)}>{notificationsResource.error && <ErrorBanner message={notificationsResource.error} onRetry={notificationsResource.refresh} />}{(notificationsResource.loading || !notificationsResource.error) && !notificationsResource.data ? <Loading /> : notificationsResource.data?.notifications.length ? <div className="notification-list">{notificationsResource.data.notifications.map(notification => <article key={notification.id} className={`notification-item notification-${notification.severity}`}><span>{notification.severity === 'error' || notification.severity === 'warning' ? <ShieldAlert size={18} /> : <Bell size={18} />}</span><div><h3>{notification.title}{!notification.read && <span className="unread-marker" />}</h3><p>{notification.message}</p><small>{formatDate(notification.createdAt, true)}</small></div></article>)}</div> : !notificationsResource.loading && !notificationsResource.error && notificationsResource.data && <EmptyState icon={Bell} title="You’re caught up">No notifications have been reported.</EmptyState>}</Modal>}

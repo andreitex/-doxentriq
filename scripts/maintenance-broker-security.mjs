@@ -26,7 +26,7 @@ export async function requestDailySecurity(Transport, request, token, fetchImpl 
 
 async function main() {
   try {
-    const { TrustedBrokerHttp } = await import('/app/packages/core/src/trusted-broker-http.ts');
+    const { TrustedBrokerHttp } = await import('/app/packages/core/src/trusted-broker-http.js');
     const file = '/run/secrets/broker-token';
     if (!statSync(file).isFile() || statSync(file).size > 4096) throw new Error();
     const token = readFileSync(file, 'utf8').trim();

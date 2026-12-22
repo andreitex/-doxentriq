@@ -33,6 +33,15 @@ def plan(B,data,root,builds_raw):
     mount=match[1].decode('ascii')
     unit=B.quota_service_unit(data,root).encode('ascii')
     require(0<len(unit)<=16384 and unit.startswith(b'[Unit]\n'))
+    # The quota guard validates systemd's read-only service namespace. A stale
+    # engine guard or broader write exception would invalidate that contract.
+    for key,value in (
+        ('ExecStartPre',f'/bin/bash {root}/scripts/storage-guard.sh --quota-service'),
+        ('ProtectSystem','strict'),
+        ('ReadWritePaths',f'{data}/runtime/storage {data}/quota /run/autosoft'),
+    ):
+        prefix=(key+'=').encode('ascii')
+        require([line for line in unit.splitlines() if line.startswith(prefix)]==[prefix+value.encode('ascii')])
     # Paths admitted by bootstrap contain only ASCII alphanumerics, underscore,
     # dot and hyphen. Bind the existing mount name to that exact path using
     # systemd's path escaping (slash separator, literal hyphen as hex).

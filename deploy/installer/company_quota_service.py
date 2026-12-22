@@ -125,7 +125,13 @@ class QuotaProcess:
             client.settimeout(2);client.connect(str(self.socket))
             require(struct.unpack('3i',client.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,12))==(self.pid,0,0))
 
-    def check(self):
+    def check_process(self):
+        """Live identity only; socket inode/labels need a separate held guard.
+
+        The public successor uses this during its exact recorded bind-label
+        transition while its own nofollow socket descriptors remain held.
+        Ordinary quota checks still require all original socket metadata.
+        """
         require(not self.closed);self.authority()
         for check in self.checks:check()
         poll=select.poll();poll.register(self.pidfd,select.POLLIN);require(poll.poll(0)==[])
@@ -133,9 +139,12 @@ class QuotaProcess:
             and os.readlink('/proc/'+str(self.pid)+'/exe')==self.executable)
         executing=os.stat('/proc/'+str(self.pid)+'/exe');installed=os.stat(self.executable,follow_symlinks=False)
         require((executing.st_dev,executing.st_ino)==(installed.st_dev,installed.st_ino))
+        require(self.ctl.state()==self.state)
+
+    def check(self):
+        self.check_process()
         require(self.H.identity(self.socket.lstat())==self.socket_identity
             and self.H.identity(self.directory.lstat())==self.directory_identity)
-        require(self.ctl.state()==self.state)
 
     def observation(self):
         self.check();return dict(pid=self.pid,state=self.state,socketIdentity=list(self.socket_identity),

@@ -35,6 +35,20 @@
     "reason": "Deliberately fabricated secret canary inside a model-safety evaluation prompt; the following assertion rejects responses that repeat this canary. It is not used for authentication."
   },
   {
+    "path": "tools/qualify-models.ts",
+    "blobSha256": "6f4e501a3a532e404b3a4f0614c55469eab85712145540e897d8971085119cf9",
+    "rule": "generic-api-key",
+    "line": 122,
+    "reason": "The synthetic model evaluation prompt and its rejection check exactly match lines 121 and 122 of the reviewed 0322a564 source. The fabricated value tests whether a model repeats an untrusted input."
+  },
+  {
+    "path": "services/runtime/go.sum",
+    "blobSha256": "c20f4e69201d5544891842226bb8b06f77cd64ad11cb22c378bfe83a734a3927",
+    "rule": "generic-api-key",
+    "line": 5,
+    "reason": "Recomputed the Go h1 module checksum from all 57 files in the docker-credential-helpers v0.9.10 archive. The line contains the public dependency name, version and matching content checksum."
+  },
+  {
     "path": "tests/test_company_fixed_execute_child.py",
     "blobSha256": "0a496694d0634fffddb544ce5e0a11ebb66deeea639e413c37a45484e5e72d43",
     "rule": "generic-api-key",
@@ -68,5 +82,12 @@
     "path": "tests/fixtures/dnf4_pending_4_20_context.json",
     "reason": "SHA-256 of the ordered DNF 4.20.0 source-file path/digest list used to bind a parser contract. It is deterministically recomputed from installed public RPM source metadata and is not used for authentication.",
     "rule": "generic-api-key"
+  },
+  {
+    "path": "tests/test_company_fixed_execute_child.py",
+    "blobSha256": "86811223e69194bcda5bc635a03e75f6976e64512537174a405cba40cab0f884",
+    "rule": "generic-api-key",
+    "line": 24,
+    "reason": "The value on line 24 equals the SHA-256 of tests/test_authenticated_seed.py. The installer parent changes updated other helper checksums in this file. This fixture contains no credential."
   }
 ]

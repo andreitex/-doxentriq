@@ -11,6 +11,21 @@ field. Secret results omit Type. Misconfiguration results use Class `config`
 with separate status/summary fields. The private 0.76.2 physical-binary scans
 do not qualify this source contract; this candidate rejects that version.
 
+A November 30 private compatibility test replayed four preserved reports from
+`0.76.2-doxentriq.1` through the exact maintained parser declarations. Only the
+private test copy's version constant changed. It retained all 15 findings,
+including two Low findings, while the unchanged `0.75.0` contract rejected the
+new version. Both test copies passed 160 named checks, including malformed
+reports and unsupported versions, on Windows Go 1.26.4. A subsequent Linux
+Go 1.27.4 run passed the candidate's 160 checks and two additional checks for an
+inert OCI fixture and actual scanner TLS behavior. The unchanged image parser
+preserved all 58 findings from that deliberately vulnerable fixture. Synthetic
+trusted-root, untrusted-root and wrong-hostname outcomes matched expectations;
+the latter two failed before HTTP. Original inputs were unchanged, and the
+owned container was removed. The maintained version pin is unchanged. Complete
+source-fixture coverage, gVisor and production image qualification remain
+separate; this loopback test does not qualify real public endpoints.
+
 Confirmed source paths:
 
 - https://github.com/aquasecurity/trivy/blob/v0.75.0/pkg/types/report.go
@@ -47,9 +62,9 @@ never from the scanner report. Npm includes all lock entries, including dev and
 transitive packages, with exact-name/version deduplication matching the source
 parser. Explicit npm names must equal their node_modules-derived identity and
 resolved URLs must be the exact canonical registry tarball for that name/version;
-aliases or inconsistent URLs are unavailable. All85 entries in the maintained
-DMS v3 lock match this contract, including69 dev and53 optional entries. The
-component test binds the two actual manifest files and all85 expected identities.
+aliases or inconsistent URLs are unavailable. All 91 entries in the maintained
+DMS v3 lock match this contract, including 76 dev and 63 optional entries. The
+component test binds the two actual manifest files and all 91 expected identities.
 Pip supports exact pinned lines with one or more SHA256 hashes and
 backslash continuations. Unsupported dialects, alternate/nested source lock
 authorities, recursive requirements, markers, ranges, workspace links and

@@ -93,6 +93,9 @@ class CompositionControls(unittest.TestCase):
         f=self.fixture();f.store_first()
         originals={p:n['raw'] for p,n in f.t.backend.nodes.items() if p.startswith(f.store_result['root']+'/')}
         with f.current() as (held,parent,request,sha,plan,prior):
+            now=f.t.storage.last_host_probe
+            f.t.files.clock=lambda:now
+            probes=f.t.storage.host_probes
             root=f.base+'/'+request['releaseSha256'];synced=[];sync=f.t.backend.sync
             def measured_sync(fd):
                 synced.append(next(p for p,n in f.t.backend.nodes.items() if n is f.t.backend.handles[fd]))
@@ -102,7 +105,11 @@ class CompositionControls(unittest.TestCase):
                 if path.startswith(root+'/source'):
                     self.assertIn(root+'/intent.json',synced);self.assertIn(root,synced)
             f.t.backend.after_create=before_payload
-            result=f.materialize(held,parent)
+            result=f.materialize(held,parent,clock=f.t.files.clock)
+            # Even the small fixture exceeds the total probe budget if every
+            # descriptor check launches all host commands independently.
+            self.assertGreater(2*len(plan['files']),136)
+            self.assertLess(f.t.storage.host_probes-probes,24)
             self.assertEqual(prior['outcome'],f.store_result)
             self.assertEqual(request['installationRequestSha256'],F.GLOBAL)
             self.assertEqual(request['storeOutcomeSha256'],C.digest(C.canonical(f.store_result)))
@@ -123,6 +130,52 @@ class CompositionControls(unittest.TestCase):
         self.assertEqual({p:n['raw'] for p,n in f.t.backend.nodes.items() if p in originals},originals)
         self.assertTrue(all(0<count<=65536 for _,count,_ in f.t.backend.pread_calls))
         self.assertEqual(len([p for p in f.t.backend.nodes if p.startswith(root+'/') and '/' not in p[len(root)+1:]]),3)
+    def check_probe_failure(self,stage,elapsed,drift,reason):
+        f=self.fixture();f.store_first();backend=f.t.backend
+        with f.current() as (held,parent,request,sha,plan,prior):
+            base=f.base+'/'+request['releaseSha256']+'/source/'
+            # A fractional start covers the deadline where 8.2 - 3.2 rounds
+            # below 5. Start the simulated clock and its previous sample together.
+            f.t.storage.last_host_probe=3.2
+            now=[f.t.storage.last_host_probe];f.t.files.clock=lambda:now[0]
+            started=[];stopped=[]
+            def change():
+                self.assertFalse(started)
+                started.append((list(backend.effects),list(backend.chmod_calls)))
+                drift(f.t);now[0]+=elapsed
+            if stage=='seal':
+                backend.after_chmod=lambda fd:change()
+            else:
+                target=base+{'directory':plan['directories'][0],'last-directory':plan['directories'][-1],
+                             'file':min(plan['files']),'last-file':max(plan['files'])}[stage]
+                backend.after_create=lambda path:change() if path==target else None
+            check=f.t.storage.check
+            def observe(**kwargs):
+                try:check(**kwargs)
+                except B.SeedUnavailable:
+                    stopped.append(backend.tick)
+                    raise
+            f.t.storage.check=observe
+            with self.assertRaisesRegex(B.SeedUnavailable,reason):
+                f.materialize(held,parent,clock=f.t.files.clock)
+            self.assertEqual(started,[(backend.effects,backend.chmod_calls)])
+            self.assertEqual(stopped,[backend.tick])
+            self.assertFalse(f.t.storage.active)
+    def test_expired_probe_stops_at_next_directory_file_or_seal(self):
+        for stage in ('directory','file','seal'):
+            with self.subTest(stage=stage):
+                self.check_probe_failure(stage,5,lambda t:setattr(t.runner,'active_timer',True),'seed_writer_active')
+    def test_phase_boundary_rechecks_host_before_payload_and_verification_record(self):
+        for stage in ('last-directory','last-file'):
+            with self.subTest(stage=stage):
+                self.check_probe_failure(stage,0,lambda t:setattr(t.runner,'container',True),'seed_writer_present')
+    def test_changed_mapper_stops_at_elapsed_probe(self):
+        self.check_probe_failure('file',5,lambda t:t.mount['mapperIdentity'].__setitem__(1,'999'),'seed_mount_changed')
+    def test_held_storage_descriptor_drift_stops_between_host_samples(self):
+        def replace(t):t.backend.nodes[t.storage.host+'/installation.json']['info']['st_ino']+=1
+        self.check_probe_failure('directory',0,replace,'seed_held_identity')
+    def test_exhausted_probe_budget_preserves_partial_tree(self):
+        self.check_probe_failure('directory',5,lambda t:setattr(t.storage,'host_probes',136),'seed_host_probe_budget')
     def test_planner_effect_free_before_source_stage_intent(self):
         f=self.fixture()
         with f.q.held() as held:

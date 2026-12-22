@@ -19,13 +19,15 @@ company catalog, never from the received manifest. Custom catalogs are explicit
 trusted-caller inputs; they do not qualify the default installer coverage.
 The fixed catalog includes this module, installer/lock/identity/layout/pair and
 quota/checkpoint siblings, host recovery/scanner/maintenance modules, their
-wrappers, and company release scripts, including `verify-release.py`: 44 explicit
-paths. It never recursively walks `scripts` or test fixtures. The local suite
+wrappers, and company release scripts. Its 46 explicit paths include
+`verify-release.py`, `boot_binding_refresh.py` and `installation-status.py`.
+It never recursively walks `scripts` or test fixtures. The local suite
 checks Python sibling imports plus literal `scripts/` and shell `SCRIPT_DIR`
 references, `with_name` paths and explicit `_sibling`/importlib loader filenames.
 It verifies the actual install/bootstrap release-verifier calls and rejects the
-previous 43-path catalog. These are bounded syntax checks; computed filenames,
-command aliases and arbitrary dynamic loading require separate company review.
+previous 44-path catalog that omitted both maintenance helpers. Computed
+filenames, command aliases and arbitrary dynamic loading require separate
+company review.
 No command or catalog module executes during those checks. Container-contained
 TS/Go/runtime dependencies remain a separate signed
 immutable-image boundary; this manifest is not all-platform executable coverage.

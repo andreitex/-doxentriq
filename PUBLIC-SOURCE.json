@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "status": "source_candidate_not_published",
   "licenseSelected": true,
-  "fileCount": 805,
+  "fileCount": 993,
   "excludedFileCount": 711,
   "transformedFileCount": 29,
   "publicSourceCheck": {
     "schemaVersion": 1,
     "ready": true,
-    "candidateFiles": 805,
-    "scannedFiles": 805,
+    "candidateFiles": 993,
+    "scannedFiles": 993,
     "reviewedFixtureFindings": 12,
     "findingCounts": {},
     "findings": [],
@@ -31,8 +31,8 @@
     },
     {
       "path": ".github/workflows/public-source-readiness.yml",
-      "sourceSha256": "fb811fe37b9791cea19a6cb5e8290b333db9da6a7fdfac0e54129f2e25a5db78",
-      "exportSha256": "fb811fe37b9791cea19a6cb5e8290b333db9da6a7fdfac0e54129f2e25a5db78",
+      "sourceSha256": "24e495b67a43a47379b3ed7743f4dc42db42e6a85beefe939d87c6b62b92fbfe",
+      "exportSha256": "24e495b67a43a47379b3ed7743f4dc42db42e6a85beefe939d87c6b62b92fbfe",
       "transformations": []
     },
     {
@@ -55,14 +55,14 @@
     },
     {
       "path": "README.md",
-      "sourceSha256": "ad5dd6d8c2fa7cc5f67e6efcaf0ac9167348168872f44f356a090c5a02217185",
-      "exportSha256": "ad5dd6d8c2fa7cc5f67e6efcaf0ac9167348168872f44f356a090c5a02217185",
+      "sourceSha256": "0d2decff368dc0031d3a75fccf6462d6c4a4db632c94939410e64f3600afd13c",
+      "exportSha256": "0d2decff368dc0031d3a75fccf6462d6c4a4db632c94939410e64f3600afd13c",
       "transformations": []
     },
     {
       "path": "RELEASING.md",
-      "sourceSha256": "779089c0d0e54af7e5961d7a8aa03dc95cd38a51cab54b317feebf45dd605fab",
-      "exportSha256": "779089c0d0e54af7e5961d7a8aa03dc95cd38a51cab54b317feebf45dd605fab",
+      "sourceSha256": "40bd5ba00539185348e395747d59b59cb2674976d5e384e92ea4dae9810213f7",
+      "exportSha256": "40bd5ba00539185348e395747d59b59cb2674976d5e384e92ea4dae9810213f7",
       "transformations": []
     },
     {
@@ -91,8 +91,8 @@
     },
     {
       "path": "apps/admin/src/App.tsx",
-      "sourceSha256": "20702edb71f467a87a2794ffe9b5241bb8e2a5fa1c5bd6a18eb425a48b1db4b0",
-      "exportSha256": "20702edb71f467a87a2794ffe9b5241bb8e2a5fa1c5bd6a18eb425a48b1db4b0",
+      "sourceSha256": "c785db7a31b50e3d2ca9bb220621c33d1c9b3b5d235f57e1a9a8721931bea5f7",
+      "exportSha256": "c785db7a31b50e3d2ca9bb220621c33d1c9b3b5d235f57e1a9a8721931bea5f7",
       "transformations": []
     },
     {
@@ -156,9 +156,15 @@
       "transformations": []
     },
     {
+      "path": "apps/admin/src/components/NewAppForm.tsx",
+      "sourceSha256": "64827f10f14185ddcb70b0b970e0322a4f2a55e94399020aa98e3fbdbce0f9bc",
+      "exportSha256": "64827f10f14185ddcb70b0b970e0322a4f2a55e94399020aa98e3fbdbce0f9bc",
+      "transformations": []
+    },
+    {
       "path": "apps/admin/src/components/PortalListing.tsx",
-      "sourceSha256": "aa486e7533d2ad3c1711d23f15654cd5cb80a262a9a6ee2a87d5cad9ebdd69b1",
-      "exportSha256": "aa486e7533d2ad3c1711d23f15654cd5cb80a262a9a6ee2a87d5cad9ebdd69b1",
+      "sourceSha256": "b4c1870afabb640aeb1128d7e7ff091caa18cd9280d0a523284a69add688a6d4",
+      "exportSha256": "b4c1870afabb640aeb1128d7e7ff091caa18cd9280d0a523284a69add688a6d4",
       "transformations": []
     },
     {
@@ -181,8 +187,8 @@
     },
     {
       "path": "apps/admin/src/components/ui.tsx",
-      "sourceSha256": "93edf601a292de1a3b616f30090b930f917a6cb8ec100a245b40a56ff33197d3",
-      "exportSha256": "93edf601a292de1a3b616f30090b930f917a6cb8ec100a245b40a56ff33197d3",
+      "sourceSha256": "c319f84907c0c645e7cea362a4db8b9ad280b4813faf34d2cad8ee8c20fc76e9",
+      "exportSha256": "c319f84907c0c645e7cea362a4db8b9ad280b4813faf34d2cad8ee8c20fc76e9",
       "transformations": []
     },
     {
@@ -211,14 +217,14 @@
     },
     {
       "path": "apps/admin/src/portal/Portal.tsx",
-      "sourceSha256": "24d25a18a33178b69da9d51f6148452c7a5bf6bfbcb3fa3c0c76b20bb48ef6f4",
-      "exportSha256": "24d25a18a33178b69da9d51f6148452c7a5bf6bfbcb3fa3c0c76b20bb48ef6f4",
+      "sourceSha256": "c38280ce578e2bfacaa71f1eb195f7731df3fe60fed8d0aca293c0111494b356",
+      "exportSha256": "c38280ce578e2bfacaa71f1eb195f7731df3fe60fed8d0aca293c0111494b356",
       "transformations": []
     },
     {
       "path": "apps/admin/src/portal/catalog.ts",
-      "sourceSha256": "e8835524fcec17d3e64186dcd789702489169bee48d2a8883678c4175dc914b4",
-      "exportSha256": "e8835524fcec17d3e64186dcd789702489169bee48d2a8883678c4175dc914b4",
+      "sourceSha256": "59c23ab46b251a88a1157d4593588ed7248ca92200d8d015ac1344c48ae825e7",
+      "exportSha256": "59c23ab46b251a88a1157d4593588ed7248ca92200d8d015ac1344c48ae825e7",
       "transformations": []
     },
     {
@@ -241,8 +247,8 @@
     },
     {
       "path": "apps/admin/src/styles.css",
-      "sourceSha256": "014087ad93e6826ffcd546efe38c9382516b7859d0d28d823b88d19163eff6a8",
-      "exportSha256": "014087ad93e6826ffcd546efe38c9382516b7859d0d28d823b88d19163eff6a8",
+      "sourceSha256": "eae0ef0ef34219a4215ccb2eb1d95d37679593120e97323dc9bf792ed6a3c880",
+      "exportSha256": "eae0ef0ef34219a4215ccb2eb1d95d37679593120e97323dc9bf792ed6a3c880",
       "transformations": []
     },
     {
@@ -253,8 +259,8 @@
     },
     {
       "path": "apps/admin/src/views/Access.tsx",
-      "sourceSha256": "a15ee138ba4f593742cf9d0e2086028f3fa3e5997b1407e1209ab53ccb9a4c2a",
-      "exportSha256": "a15ee138ba4f593742cf9d0e2086028f3fa3e5997b1407e1209ab53ccb9a4c2a",
+      "sourceSha256": "8a7c9ebb8150033b93b459135a2c2c59d6c4d17636088fd32a57b6c95f77422f",
+      "exportSha256": "8a7c9ebb8150033b93b459135a2c2c59d6c4d17636088fd32a57b6c95f77422f",
       "transformations": []
     },
     {
@@ -289,8 +295,8 @@
     },
     {
       "path": "apps/admin/src/views/local-account-setup.tsx",
-      "sourceSha256": "26d9a61f3bb7147177674798d163e9274abfc329139d835ceac5495b8c5d2a9e",
-      "exportSha256": "26d9a61f3bb7147177674798d163e9274abfc329139d835ceac5495b8c5d2a9e",
+      "sourceSha256": "57bf9a824817d8714b72d2a31ee864b7743cd94f6ded20eebe9d3817d5e25924",
+      "exportSha256": "57bf9a824817d8714b72d2a31ee864b7743cd94f6ded20eebe9d3817d5e25924",
       "transformations": []
     },
     {
@@ -349,14 +355,20 @@
     },
     {
       "path": "apps/admin/test/local-account-setup.test.tsx",
-      "sourceSha256": "2a0a45ecb44acdd26329cd87f3fd1fb71d21847f1af48b78b00abc941dbfdf07",
-      "exportSha256": "2a0a45ecb44acdd26329cd87f3fd1fb71d21847f1af48b78b00abc941dbfdf07",
+      "sourceSha256": "f6775efcb9e00fea46906f23c7902019c2399bdca9690107dbcc1d0843cabef1",
+      "exportSha256": "f6775efcb9e00fea46906f23c7902019c2399bdca9690107dbcc1d0843cabef1",
+      "transformations": []
+    },
+    {
+      "path": "apps/admin/test/new-app.test.tsx",
+      "sourceSha256": "65e04d4ca33f73a347e3c78ea24c57d9ac34bc9355fdc5677b96d433e25dcb7e",
+      "exportSha256": "65e04d4ca33f73a347e3c78ea24c57d9ac34bc9355fdc5677b96d433e25dcb7e",
       "transformations": []
     },
     {
       "path": "apps/admin/test/portal.test.tsx",
-      "sourceSha256": "2f106d22619f0e69fde30c113bda5454acee6b7d12ac46176611eaefd683d84e",
-      "exportSha256": "2f106d22619f0e69fde30c113bda5454acee6b7d12ac46176611eaefd683d84e",
+      "sourceSha256": "6bb41061fbe7ded5b75c119525f9650f9c38d6f6b82e0e84e3ec2e84e70111d4",
+      "exportSha256": "6bb41061fbe7ded5b75c119525f9650f9c38d6f6b82e0e84e3ec2e84e70111d4",
       "transformations": []
     },
     {
@@ -529,8 +541,8 @@
     },
     {
       "path": "apps/control/src/messaging.ts",
-      "sourceSha256": "3aeb8937172dc5e481596773e9bfa4704f637b649eff39bdfca46d567c9b9a04",
-      "exportSha256": "3aeb8937172dc5e481596773e9bfa4704f637b649eff39bdfca46d567c9b9a04",
+      "sourceSha256": "5de78c74189f76f4f43f79793464516d830d8df27b35ddaad272ec6645c28479",
+      "exportSha256": "5de78c74189f76f4f43f79793464516d830d8df27b35ddaad272ec6645c28479",
       "transformations": []
     },
     {
@@ -559,14 +571,14 @@
     },
     {
       "path": "apps/control/src/portal-listing.ts",
-      "sourceSha256": "688154e6786192dd8482221a78afa2c0b0c66a9daa3cc6772fe7a8e7adf44fc8",
-      "exportSha256": "688154e6786192dd8482221a78afa2c0b0c66a9daa3cc6772fe7a8e7adf44fc8",
+      "sourceSha256": "4443bd460084f2a987ef9bd2cd24932fd85d104cfe8dd6933b706c07acdd5c47",
+      "exportSha256": "4443bd460084f2a987ef9bd2cd24932fd85d104cfe8dd6933b706c07acdd5c47",
       "transformations": []
     },
     {
       "path": "apps/control/src/portal.ts",
-      "sourceSha256": "8c6b714feea4e23059a7b812635e8f3b8b4c12bf1ddf8b0c938a7800c2f59ad3",
-      "exportSha256": "8c6b714feea4e23059a7b812635e8f3b8b4c12bf1ddf8b0c938a7800c2f59ad3",
+      "sourceSha256": "8dfc5cce6aef58216644fb9287dfbfeb2780c76ce13a68a155bd0faa786e2aee",
+      "exportSha256": "8dfc5cce6aef58216644fb9287dfbfeb2780c76ce13a68a155bd0faa786e2aee",
       "transformations": []
     },
     {
@@ -577,8 +589,8 @@
     },
     {
       "path": "apps/control/src/progress-bus.ts",
-      "sourceSha256": "1a6edfe747098291076e81e702a21026f2dfffa47bdd6d759a6601ba756b0223",
-      "exportSha256": "1a6edfe747098291076e81e702a21026f2dfffa47bdd6d759a6601ba756b0223",
+      "sourceSha256": "1e88711a32f5f8639398a5f645f6cc2d4291840b7a199a36414c77ff94a69f0f",
+      "exportSha256": "1e88711a32f5f8639398a5f645f6cc2d4291840b7a199a36414c77ff94a69f0f",
       "transformations": []
     },
     {
@@ -595,8 +607,8 @@
     },
     {
       "path": "apps/control/src/runtime.ts",
-      "sourceSha256": "90dcfc686e0691365ccc2fe48be95dd7304d31326851e6c6d7425d7ce9020eb1",
-      "exportSha256": "90dcfc686e0691365ccc2fe48be95dd7304d31326851e6c6d7425d7ce9020eb1",
+      "sourceSha256": "b3cb2b3c914d2f929921f26f656eca8c4cfc132b2bc8293dc183dce735a75b69",
+      "exportSha256": "b3cb2b3c914d2f929921f26f656eca8c4cfc132b2bc8293dc183dce735a75b69",
       "transformations": []
     },
     {
@@ -607,8 +619,8 @@
     },
     {
       "path": "apps/control/src/server.ts",
-      "sourceSha256": "c4e99bf3ebb6fb32999e2c0adb08997936d1f2978f35941d313fba5846732bd3",
-      "exportSha256": "c4e99bf3ebb6fb32999e2c0adb08997936d1f2978f35941d313fba5846732bd3",
+      "sourceSha256": "1bb29d2ec9b2619a158233796ea2edce588b756eb76fac1b94a34b7324e3a282",
+      "exportSha256": "1bb29d2ec9b2619a158233796ea2edce588b756eb76fac1b94a34b7324e3a282",
       "transformations": []
     },
     {
@@ -625,8 +637,8 @@
     },
     {
       "path": "apps/control/src/store.ts",
-      "sourceSha256": "fbb991c8f010e8de9026aea1bc05d6f2e58c264805e6a89a0062608ddafadceb",
-      "exportSha256": "fbb991c8f010e8de9026aea1bc05d6f2e58c264805e6a89a0062608ddafadceb",
+      "sourceSha256": "17c2247beeab2333af8ae41260558bdd072a3e020bc153127fdd1033e4faaae2",
+      "exportSha256": "17c2247beeab2333af8ae41260558bdd072a3e020bc153127fdd1033e4faaae2",
       "transformations": []
     },
     {
@@ -649,8 +661,14 @@
     },
     {
       "path": "apps/control/src/worker-main.ts",
-      "sourceSha256": "2ffbdb77b13e2057fe1cc5f8cf8feb8490d82fb50dad5290fe9228b67b1e58c6",
-      "exportSha256": "2ffbdb77b13e2057fe1cc5f8cf8feb8490d82fb50dad5290fe9228b67b1e58c6",
+      "sourceSha256": "c15e3f8669b2e69c95e6f212673357a05242883763aab5ff54cc76ac0b323ae5",
+      "exportSha256": "c15e3f8669b2e69c95e6f212673357a05242883763aab5ff54cc76ac0b323ae5",
+      "transformations": []
+    },
+    {
+      "path": "apps/control/src/worker-readiness.ts",
+      "sourceSha256": "b542022529c89006a03a57202099b2cbd68827817837d778048011d71aa0a9d9",
+      "exportSha256": "b542022529c89006a03a57202099b2cbd68827817837d778048011d71aa0a9d9",
       "transformations": []
     },
     {
@@ -745,8 +763,8 @@
     },
     {
       "path": "apps/control/test/integration-research.test.ts",
-      "sourceSha256": "05fb8a73c2b6be7742b009ba0046b1637d0b9dc8dcfdd0c225cb56f67dc20ee2",
-      "exportSha256": "05fb8a73c2b6be7742b009ba0046b1637d0b9dc8dcfdd0c225cb56f67dc20ee2",
+      "sourceSha256": "cbbaee91f1e11fa9e8433836a3f443b6d83da0d1ecc5f9a29750978697870613",
+      "exportSha256": "cbbaee91f1e11fa9e8433836a3f443b6d83da0d1ecc5f9a29750978697870613",
       "transformations": []
     },
     {
@@ -774,6 +792,12 @@
       "transformations": []
     },
     {
+      "path": "apps/control/test/mysql-encryption.test.ts",
+      "sourceSha256": "d157bf11c8101ec67b99b9951dfd1bc2a4cf7d90cb12bf633e651a8acfdcb703",
+      "exportSha256": "d157bf11c8101ec67b99b9951dfd1bc2a4cf7d90cb12bf633e651a8acfdcb703",
+      "transformations": []
+    },
+    {
       "path": "apps/control/test/observation.test.ts",
       "sourceSha256": "01db285c2620dc6a1304999f7785c2e2e85eb7a35e47776989eac096a34272cd",
       "exportSha256": "01db285c2620dc6a1304999f7785c2e2e85eb7a35e47776989eac096a34272cd",
@@ -781,8 +805,8 @@
     },
     {
       "path": "apps/control/test/portal.test.ts",
-      "sourceSha256": "de335364b9a1ca9108c73fe4f1ca313600e910a750d0f15e026c598e5c2ac062",
-      "exportSha256": "de335364b9a1ca9108c73fe4f1ca313600e910a750d0f15e026c598e5c2ac062",
+      "sourceSha256": "751ae0a40bb46ed3eb88010758ef2e093b83e954a19c99c099457adac096b345",
+      "exportSha256": "751ae0a40bb46ed3eb88010758ef2e093b83e954a19c99c099457adac096b345",
       "transformations": []
     },
     {
@@ -805,8 +829,8 @@
     },
     {
       "path": "apps/control/test/shutdown.test.ts",
-      "sourceSha256": "8e0807747b18edbf395a005fc50e5201c1932e4f3881497869ace1e868746bf1",
-      "exportSha256": "8e0807747b18edbf395a005fc50e5201c1932e4f3881497869ace1e868746bf1",
+      "sourceSha256": "662d06c59ac06498f0645cde697927be36bbbea7b24c87273b507f41c58d916a",
+      "exportSha256": "662d06c59ac06498f0645cde697927be36bbbea7b24c87273b507f41c58d916a",
       "transformations": []
     },
     {
@@ -823,8 +847,8 @@
     },
     {
       "path": "apps/control/test/spending-authority-mysql.test.ts",
-      "sourceSha256": "3c0067200f6cc46ec1070f3d750c979bcb49f1553c2b39f436296533815d4e15",
-      "exportSha256": "3c0067200f6cc46ec1070f3d750c979bcb49f1553c2b39f436296533815d4e15",
+      "sourceSha256": "ffc32bd86c83c614dcad32c0b031d88a61c44ef2c201c5c2c0da9721b50ada75",
+      "exportSha256": "ffc32bd86c83c614dcad32c0b031d88a61c44ef2c201c5c2c0da9721b50ada75",
       "transformations": []
     },
     {
@@ -840,6 +864,12 @@
       "transformations": []
     },
     {
+      "path": "apps/control/test/store-readiness.test.ts",
+      "sourceSha256": "6c400242e1958db7b2fa72530edce4dcddfb8d6a638ffdb4bc90acd41c7ec06d",
+      "exportSha256": "6c400242e1958db7b2fa72530edce4dcddfb8d6a638ffdb4bc90acd41c7ec06d",
+      "transformations": []
+    },
+    {
       "path": "apps/control/test/stripe-webhooks.test.ts",
       "sourceSha256": "2c95573852a14d2422d506ff6268d62f62aa1b306a6e1d68c25c6de78c06b266",
       "exportSha256": "2c95573852a14d2422d506ff6268d62f62aa1b306a6e1d68c25c6de78c06b266",
@@ -852,9 +882,21 @@
       "transformations": []
     },
     {
+      "path": "apps/control/test/worker-readiness.test.ts",
+      "sourceSha256": "6c130c34228d9ca1eb6fccea66c73b2c42244f3a2be4ce3486651b3cf46960a9",
+      "exportSha256": "6c130c34228d9ca1eb6fccea66c73b2c42244f3a2be4ce3486651b3cf46960a9",
+      "transformations": []
+    },
+    {
       "path": "apps/control/test/workflow-lease.test.ts",
       "sourceSha256": "8fc3d85140cdc17e9b6a569087148a39606992430604866509fe66f78e007219",
       "exportSha256": "8fc3d85140cdc17e9b6a569087148a39606992430604866509fe66f78e007219",
+      "transformations": []
+    },
+    {
+      "path": "apps/control/tsconfig.runtime.json",
+      "sourceSha256": "97ae75eed46ce36da9de892ff754d398e6054cc0ac570cb4132c6088c23cc26c",
+      "exportSha256": "97ae75eed46ce36da9de892ff754d398e6054cc0ac570cb4132c6088c23cc26c",
       "transformations": []
     },
     {
@@ -883,8 +925,8 @@
     },
     {
       "path": "deploy/Dockerfile.platform",
-      "sourceSha256": "240717bfa7cf29c432b94a019aa0be90ee7b79e86b15afc3095922fbc6886e55",
-      "exportSha256": "240717bfa7cf29c432b94a019aa0be90ee7b79e86b15afc3095922fbc6886e55",
+      "sourceSha256": "0f4faf93faea03abbe6d9241dabbe3d37bb2b33fb9105d224f48cf08ef452b61",
+      "exportSha256": "0f4faf93faea03abbe6d9241dabbe3d37bb2b33fb9105d224f48cf08ef452b61",
       "transformations": []
     },
     {
@@ -907,8 +949,8 @@
     },
     {
       "path": "deploy/Dockerfile.runtime",
-      "sourceSha256": "f579109ffb376375eea7ae42bcbbb7d76ae6707085c0472c246866548407854b",
-      "exportSha256": "f579109ffb376375eea7ae42bcbbb7d76ae6707085c0472c246866548407854b",
+      "sourceSha256": "d8857eeec0d23087f97f7a6dbbc04498674bf2c107d53e4b7da73d4747065bbe",
+      "exportSha256": "d8857eeec0d23087f97f7a6dbbc04498674bf2c107d53e4b7da73d4747065bbe",
       "transformations": []
     },
     {
@@ -931,8 +973,8 @@
     },
     {
       "path": "deploy/compose.yaml",
-      "sourceSha256": "2b021c035ab1a426612ed19f3b35e65ee567c6673469f246986b943c2dd5c03f",
-      "exportSha256": "2b021c035ab1a426612ed19f3b35e65ee567c6673469f246986b943c2dd5c03f",
+      "sourceSha256": "423727467a187dfc7f5e882862e8d58d7bf05705834cfb4c193bd5385b38645e",
+      "exportSha256": "423727467a187dfc7f5e882862e8d58d7bf05705834cfb4c193bd5385b38645e",
       "transformations": []
     },
     {
@@ -973,8 +1015,8 @@
     },
     {
       "path": "deploy/config/rabbitmq.conf",
-      "sourceSha256": "6097a7278964634ddb8bd7355a6a8e5f64f078552ec5bf73264c36941fbbda37",
-      "exportSha256": "6097a7278964634ddb8bd7355a6a8e5f64f078552ec5bf73264c36941fbbda37",
+      "sourceSha256": "9d602dbabf4a610a8e65316261aff92527584a34e2a53105cb718c8385c2bad4",
+      "exportSha256": "9d602dbabf4a610a8e65316261aff92527584a34e2a53105cb718c8385c2bad4",
       "transformations": []
     },
     {
@@ -985,8 +1027,8 @@
     },
     {
       "path": "deploy/config/squid.conf",
-      "sourceSha256": "64bf08ae5b6ba83b23ac27aaecf99eac5e0ba8d6a3499d2ef8ec63ea8f87024c",
-      "exportSha256": "64bf08ae5b6ba83b23ac27aaecf99eac5e0ba8d6a3499d2ef8ec63ea8f87024c",
+      "sourceSha256": "6bf78aa12f4191fd0a127ffc72540b23c5875a0025b38043477312081bbc233b",
+      "exportSha256": "6bf78aa12f4191fd0a127ffc72540b23c5875a0025b38043477312081bbc233b",
       "transformations": []
     },
     {
@@ -1063,20 +1105,26 @@
     },
     {
       "path": "deploy/installer/build-guided-private-package.py",
-      "sourceSha256": "e971bbd28fc584372e12738f1e0ec5487c519640ad3cb1ff8f5e01da1eae8a20",
-      "exportSha256": "e971bbd28fc584372e12738f1e0ec5487c519640ad3cb1ff8f5e01da1eae8a20",
+      "sourceSha256": "06b570f7507203df5aaa1c977d3649d49ea43b823eeb3b195a31bfc1422e1cc2",
+      "exportSha256": "06b570f7507203df5aaa1c977d3649d49ea43b823eeb3b195a31bfc1422e1cc2",
       "transformations": []
     },
     {
       "path": "deploy/installer/build-native-retention-package.py",
-      "sourceSha256": "46b5450e210f2811baf9519fdc2837a45762a7af3cd099ececcc2e9786acccd4",
-      "exportSha256": "46b5450e210f2811baf9519fdc2837a45762a7af3cd099ececcc2e9786acccd4",
+      "sourceSha256": "81cee67f5d645c196865c431dccac82bf971859f7442c9895a6750a623105686",
+      "exportSha256": "81cee67f5d645c196865c431dccac82bf971859f7442c9895a6750a623105686",
       "transformations": []
     },
     {
       "path": "deploy/installer/build-package.py",
-      "sourceSha256": "7e0143d48734430c123dae0aaa6813baf59ef70937edd457666d29d2f6dbe6ba",
-      "exportSha256": "7e0143d48734430c123dae0aaa6813baf59ef70937edd457666d29d2f6dbe6ba",
+      "sourceSha256": "cfcabeafc805c90e7790df80467e380a7937ded3f3a97ffffb0b372e327267df",
+      "exportSha256": "cfcabeafc805c90e7790df80467e380a7937ded3f3a97ffffb0b372e327267df",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company-boot-stage.sh",
+      "sourceSha256": "0416e9d648ca3d80ff09a9dd03daa3b3e3bb4609553c0757b55d0a590084d240",
+      "exportSha256": "0416e9d648ca3d80ff09a9dd03daa3b3e3bb4609553c0757b55d0a590084d240",
       "transformations": []
     },
     {
@@ -1093,8 +1141,8 @@
     },
     {
       "path": "deploy/installer/company-guided-private.sh",
-      "sourceSha256": "f7cc9e5aea4a9e9f44774231ee17219faf8b381249ebc91937db1e20f31ddb6e",
-      "exportSha256": "f7cc9e5aea4a9e9f44774231ee17219faf8b381249ebc91937db1e20f31ddb6e",
+      "sourceSha256": "74fd8cb128ab3dadac98f0b33657893501585f02e4f9a445ae325bf618ca5123",
+      "exportSha256": "74fd8cb128ab3dadac98f0b33657893501585f02e4f9a445ae325bf618ca5123",
       "transformations": []
     },
     {
@@ -1111,20 +1159,26 @@
     },
     {
       "path": "deploy/installer/company-install.sh",
-      "sourceSha256": "b788cd740262faf5b06c194a3efb590a425e0ed4c8effd33e39e460d63dd410d",
-      "exportSha256": "b788cd740262faf5b06c194a3efb590a425e0ed4c8effd33e39e460d63dd410d",
+      "sourceSha256": "48111dbc6638a09bd7db461dc8601b8f254c6c63bf2846cf21b69ccbdf948b9f",
+      "exportSha256": "48111dbc6638a09bd7db461dc8601b8f254c6c63bf2846cf21b69ccbdf948b9f",
       "transformations": []
     },
     {
       "path": "deploy/installer/company-place-guided.sh",
-      "sourceSha256": "121e909648e54645eb753054df3a7591690c5633ad78ce1d3e2106d8564cca0a",
-      "exportSha256": "121e909648e54645eb753054df3a7591690c5633ad78ce1d3e2106d8564cca0a",
+      "sourceSha256": "8b5c8dd091c8eb24bf867619b1e513e891fdf2f475b23fa47985368674189f15",
+      "exportSha256": "8b5c8dd091c8eb24bf867619b1e513e891fdf2f475b23fa47985368674189f15",
       "transformations": []
     },
     {
       "path": "deploy/installer/company-prepare.sh",
       "sourceSha256": "d715501dd390785759b3b46322385422d7bcac5bfcbb870803005c87776a0239",
       "exportSha256": "d715501dd390785759b3b46322385422d7bcac5bfcbb870803005c87776a0239",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company-public-stage.sh",
+      "sourceSha256": "f296af811bd3524ccedea8be720d563f80d6c0ef7074fa97bce31f26564ca5c2",
+      "exportSha256": "f296af811bd3524ccedea8be720d563f80d6c0ef7074fa97bce31f26564ca5c2",
       "transformations": []
     },
     {
@@ -1152,9 +1206,75 @@
       "transformations": []
     },
     {
+      "path": "deploy/installer/company-runtime-bootstrap.sh",
+      "sourceSha256": "9871a91a522adc9efb48427986adae696a0910eb0241defc700680943c58cf56",
+      "exportSha256": "9871a91a522adc9efb48427986adae696a0910eb0241defc700680943c58cf56",
+      "transformations": []
+    },
+    {
       "path": "deploy/installer/company-runtime-pair.sh",
       "sourceSha256": "691c1a103f777e2eb10d3ba34ed88d75a5186066c09bff957c9fd55261766eb0",
       "exportSha256": "691c1a103f777e2eb10d3ba34ed88d75a5186066c09bff957c9fd55261766eb0",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_authority.py",
+      "sourceSha256": "656c3467674388e18c702ea901bfc899e78e647004473771e51e2911e6d6b916",
+      "exportSha256": "656c3467674388e18c702ea901bfc899e78e647004473771e51e2911e6d6b916",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_certificates.py",
+      "sourceSha256": "f498c0dc9e5af0f547b334020416fb1b53d7178212305caf3bd74e3fd2789bbb",
+      "exportSha256": "f498c0dc9e5af0f547b334020416fb1b53d7178212305caf3bd74e3fd2789bbb",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_commands.py",
+      "sourceSha256": "4f120613b1acf3432379960b921874e73104d17d96eeeca7ec5d2912e9e380fc",
+      "exportSha256": "4f120613b1acf3432379960b921874e73104d17d96eeeca7ec5d2912e9e380fc",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_io.py",
+      "sourceSha256": "e8c6a44dd2270e376cc51c2033bba10f76f8db677d4006cbc541ccc1475114f0",
+      "exportSha256": "e8c6a44dd2270e376cc51c2033bba10f76f8db677d4006cbc541ccc1475114f0",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_lifecycle.py",
+      "sourceSha256": "edacda03f8d9c700d545cb73990be34317a360e751c61767f897e01b1682d742",
+      "exportSha256": "edacda03f8d9c700d545cb73990be34317a360e751c61767f897e01b1682d742",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_profile.py",
+      "sourceSha256": "e67977d8c99c2c7e9e92ccd289491516689c8f3de96d4fc2cdf6411ec4b7127d",
+      "exportSha256": "e67977d8c99c2c7e9e92ccd289491516689c8f3de96d4fc2cdf6411ec4b7127d",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_render.py",
+      "sourceSha256": "8b34e1b6e20522ef2f1d867b44006f2e955e4569ef764be7b7bec323c94055ee",
+      "exportSha256": "8b34e1b6e20522ef2f1d867b44006f2e955e4569ef764be7b7bec323c94055ee",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_renewal.py",
+      "sourceSha256": "25d3b22e82bebac3ac20286d57aa7b5bfc6f31f9161554b5eb6996128fc89739",
+      "exportSha256": "25d3b22e82bebac3ac20286d57aa7b5bfc6f31f9161554b5eb6996128fc89739",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_storage.py",
+      "sourceSha256": "9b779d91f53cb30ce4ee049f22990666a5dfdc1193405323652e66874f48f009",
+      "exportSha256": "9b779d91f53cb30ce4ee049f22990666a5dfdc1193405323652e66874f48f009",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_acme_tools.py",
+      "sourceSha256": "13767d17d13e4acea910bd71f387f5d3c5bf0965cb87e50c70389c77536dd4d5",
+      "exportSha256": "13767d17d13e4acea910bd71f387f5d3c5bf0965cb87e50c70389c77536dd4d5",
       "transformations": []
     },
     {
@@ -1179,6 +1299,18 @@
       "path": "deploy/installer/company_binary_capture.py",
       "sourceSha256": "190be26f794a8ac6b1fd2195b6422d1850a231c621c3b634c1123276cb35f135",
       "exportSha256": "190be26f794a8ac6b1fd2195b6422d1850a231c621c3b634c1123276cb35f135",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_boot_runtime.py",
+      "sourceSha256": "e7cce20155e4acb0885f9e5f5bfac7387b3559431123873604ce4f77c6571d72",
+      "exportSha256": "e7cce20155e4acb0885f9e5f5bfac7387b3559431123873604ce4f77c6571d72",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_boot_worker.py",
+      "sourceSha256": "4552719e022729b17b262dba6111d4d1824bd8b51614500999fa2ad4f113b9e0",
+      "exportSha256": "4552719e022729b17b262dba6111d4d1824bd8b51614500999fa2ad4f113b9e0",
       "transformations": []
     },
     {
@@ -1237,20 +1369,20 @@
     },
     {
       "path": "deploy/installer/company_configuration.py",
-      "sourceSha256": "a15e57dcf0af48c30ba050de4d5753800486c00f8fea7977c20342c9809a2ad0",
-      "exportSha256": "a15e57dcf0af48c30ba050de4d5753800486c00f8fea7977c20342c9809a2ad0",
+      "sourceSha256": "feb895011ce3c7be26ddf943ee0920d4b842247feb99c5fd89426adf846663a6",
+      "exportSha256": "feb895011ce3c7be26ddf943ee0920d4b842247feb99c5fd89426adf846663a6",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_configuration_worker.py",
-      "sourceSha256": "9f25c4333e7eb1dd711aaa91deb8b0b8bec0d6455997a5ba42515610b70cfeb5",
-      "exportSha256": "9f25c4333e7eb1dd711aaa91deb8b0b8bec0d6455997a5ba42515610b70cfeb5",
+      "sourceSha256": "e91b2f76b550d779037e41bf3863182f5a3506b50a1ef705d59663ea246b4f64",
+      "exportSha256": "e91b2f76b550d779037e41bf3863182f5a3506b50a1ef705d59663ea246b4f64",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_engine_elf.py",
-      "sourceSha256": "faa956667c0efadf15358ebbebca47bfbe0c6ce8946c12bc9ed0016bb1b89474",
-      "exportSha256": "faa956667c0efadf15358ebbebca47bfbe0c6ce8946c12bc9ed0016bb1b89474",
+      "sourceSha256": "9ccc081709349d70c410b1de1c9ea500edcd61352bd24a8770a0166b86ad9473",
+      "exportSha256": "9ccc081709349d70c410b1de1c9ea500edcd61352bd24a8770a0166b86ad9473",
       "transformations": []
     },
     {
@@ -1303,8 +1435,8 @@
     },
     {
       "path": "deploy/installer/company_full_plan.py",
-      "sourceSha256": "797357766b119fa4343777cd4d85223941063b7e9ba5b7483f3d8cb9760723b1",
-      "exportSha256": "797357766b119fa4343777cd4d85223941063b7e9ba5b7483f3d8cb9760723b1",
+      "sourceSha256": "69b7634d5ccf4a3be6620292ee1272533cc915dbacd9afd4abe6c680302040b3",
+      "exportSha256": "69b7634d5ccf4a3be6620292ee1272533cc915dbacd9afd4abe6c680302040b3",
       "transformations": []
     },
     {
@@ -1315,8 +1447,8 @@
     },
     {
       "path": "deploy/installer/company_guided_placement.py",
-      "sourceSha256": "2612b453e6d6b52b34f4220fddb6bd58db31126f1ec21f52d9d17588f090c78a",
-      "exportSha256": "2612b453e6d6b52b34f4220fddb6bd58db31126f1ec21f52d9d17588f090c78a",
+      "sourceSha256": "3f0c7b1e998ba9f5113e1ab1f5ca5cfd46e101a3a3ba2338cbc47e4a52a1b8fc",
+      "exportSha256": "3f0c7b1e998ba9f5113e1ab1f5ca5cfd46e101a3a3ba2338cbc47e4a52a1b8fc",
       "transformations": []
     },
     {
@@ -1369,8 +1501,8 @@
     },
     {
       "path": "deploy/installer/company_identity_worker.py",
-      "sourceSha256": "2279cbf474a4761c4f4b23ea6e5979b206ee14070b070e981b13ec6a73118557",
-      "exportSha256": "2279cbf474a4761c4f4b23ea6e5979b206ee14070b070e981b13ec6a73118557",
+      "sourceSha256": "2d4ddd8e41e740310a8652c34791968e16b8e6f504c9a379dff2241bfdc8705e",
+      "exportSha256": "2d4ddd8e41e740310a8652c34791968e16b8e6f504c9a379dff2241bfdc8705e",
       "transformations": []
     },
     {
@@ -1381,14 +1513,14 @@
     },
     {
       "path": "deploy/installer/company_infrastructure_evidence.py",
-      "sourceSha256": "0e3d3ad53ad245c50a71c1486ac937499aba13296fe8a2d0e76f256ebe90193b",
-      "exportSha256": "0e3d3ad53ad245c50a71c1486ac937499aba13296fe8a2d0e76f256ebe90193b",
+      "sourceSha256": "6f06c0cc13c89037202432719f3e259b32eab54ca67cd62a5034255387d178fe",
+      "exportSha256": "6f06c0cc13c89037202432719f3e259b32eab54ca67cd62a5034255387d178fe",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_infrastructure_host.py",
-      "sourceSha256": "7dbdea3e23efde7f2d4e01de4df364ed67e54ec66ec9026f269a77df03016b7b",
-      "exportSha256": "7dbdea3e23efde7f2d4e01de4df364ed67e54ec66ec9026f269a77df03016b7b",
+      "sourceSha256": "f6280a2ef0b3042660bbb417d843a91f5e883591ba554583295a40bcfa9c66ea",
+      "exportSha256": "f6280a2ef0b3042660bbb417d843a91f5e883591ba554583295a40bcfa9c66ea",
       "transformations": []
     },
     {
@@ -1399,14 +1531,14 @@
     },
     {
       "path": "deploy/installer/company_infrastructure_policy.py",
-      "sourceSha256": "c46f1dbbcbc25af0498df335996ae91d65cbf25808ef33f6675b4d836f1068a7",
-      "exportSha256": "c46f1dbbcbc25af0498df335996ae91d65cbf25808ef33f6675b4d836f1068a7",
+      "sourceSha256": "6d347b8b4d8ca13a947a8099289742a2f965666a0b2443be7f0c4013d0fd47a0",
+      "exportSha256": "6d347b8b4d8ca13a947a8099289742a2f965666a0b2443be7f0c4013d0fd47a0",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_infrastructure_predecessor.py",
-      "sourceSha256": "2e7e8b788aa63be86b120f5a58affe4aff840484da1604b3fb8140e1676d6ad2",
-      "exportSha256": "2e7e8b788aa63be86b120f5a58affe4aff840484da1604b3fb8140e1676d6ad2",
+      "sourceSha256": "313cebf5e992360432c966274b730aa5e8cb203023440a459e15a63d2b184a69",
+      "exportSha256": "313cebf5e992360432c966274b730aa5e8cb203023440a459e15a63d2b184a69",
       "transformations": []
     },
     {
@@ -1417,8 +1549,8 @@
     },
     {
       "path": "deploy/installer/company_infrastructure_transport.py",
-      "sourceSha256": "6ea31ff86d7b73d1c46566a205fb1bca88534c813787f69047c9abd2922d746f",
-      "exportSha256": "6ea31ff86d7b73d1c46566a205fb1bca88534c813787f69047c9abd2922d746f",
+      "sourceSha256": "6ee1a6ff06699aa99998d19c95c5790e8dc46e0d1383e3afa5576d830ce51ed4",
+      "exportSha256": "6ee1a6ff06699aa99998d19c95c5790e8dc46e0d1383e3afa5576d830ce51ed4",
       "transformations": []
     },
     {
@@ -1429,14 +1561,14 @@
     },
     {
       "path": "deploy/installer/company_infrastructure_worker.py",
-      "sourceSha256": "02dedc69f1c30f96558a64a083c03ab2817cd0f1f25fd7fecda61f66ebe32185",
-      "exportSha256": "02dedc69f1c30f96558a64a083c03ab2817cd0f1f25fd7fecda61f66ebe32185",
+      "sourceSha256": "327c11b876e5f3738ae6fc09d2799e3624f58a52c5a20d7e1a412f7cf84f7eb1",
+      "exportSha256": "327c11b876e5f3738ae6fc09d2799e3624f58a52c5a20d7e1a412f7cf84f7eb1",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_install.py",
-      "sourceSha256": "87e9a23938ff05b15e1735fe20bef7d816da49d6f3236de9cfce173751b429bf",
-      "exportSha256": "87e9a23938ff05b15e1735fe20bef7d816da49d6f3236de9cfce173751b429bf",
+      "sourceSha256": "4ec2008945ca86b8fca4b72427e3742197f16898c7b98bf156995e52b6433728",
+      "exportSha256": "4ec2008945ca86b8fca4b72427e3742197f16898c7b98bf156995e52b6433728",
       "transformations": []
     },
     {
@@ -1447,8 +1579,8 @@
     },
     {
       "path": "deploy/installer/company_native_retention.py",
-      "sourceSha256": "12bf0fa5a97bf42b43013312da98791ca43f6cbebc17b2516af03e3626522a5f",
-      "exportSha256": "12bf0fa5a97bf42b43013312da98791ca43f6cbebc17b2516af03e3626522a5f",
+      "sourceSha256": "aa083ad458759eb6b454ae6a29319f6f3b083cc18b03e9b6bb940772ae947d1f",
+      "exportSha256": "aa083ad458759eb6b454ae6a29319f6f3b083cc18b03e9b6bb940772ae947d1f",
       "transformations": []
     },
     {
@@ -1470,21 +1602,69 @@
       "transformations": []
     },
     {
+      "path": "deploy/installer/company_prerequisite_inputs.py",
+      "sourceSha256": "2163f4bf132103bab6f80b2ee04314eb088c80c9c291fbfef5126345d1f86ae9",
+      "exportSha256": "2163f4bf132103bab6f80b2ee04314eb088c80c9c291fbfef5126345d1f86ae9",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_prerequisite_runtime.py",
+      "sourceSha256": "452b442cd7717ada4a1c363cc09c1c795815084171318a0b2fe10fa8845a90d2",
+      "exportSha256": "452b442cd7717ada4a1c363cc09c1c795815084171318a0b2fe10fa8845a90d2",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_prerequisites.py",
+      "sourceSha256": "d7be37bf8c23e1b0de1d5983e7b0fe9b282698abe7dab31262d3241e83b606ce",
+      "exportSha256": "d7be37bf8c23e1b0de1d5983e7b0fe9b282698abe7dab31262d3241e83b606ce",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_public_commands.py",
+      "sourceSha256": "74cf6e0641007772dce855c5ecf9d5b5547bca81a705bfbdd3b77a4b609dcd56",
+      "exportSha256": "74cf6e0641007772dce855c5ecf9d5b5547bca81a705bfbdd3b77a4b609dcd56",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_public_io.py",
+      "sourceSha256": "166e954a3698733ebb306a67c3988bf148c37fc5a8e52733146a542e8e5c3421",
+      "exportSha256": "166e954a3698733ebb306a67c3988bf148c37fc5a8e52733146a542e8e5c3421",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_public_policy.py",
+      "sourceSha256": "44c399909bc697338892eb8f34981f77db5eff008e97c2f9ed35a8248310d075",
+      "exportSha256": "44c399909bc697338892eb8f34981f77db5eff008e97c2f9ed35a8248310d075",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_public_probe.py",
+      "sourceSha256": "825252a36d712a9bd13ee47d78bcdea40cc03da417f383d0d7e222321ae1abe1",
+      "exportSha256": "825252a36d712a9bd13ee47d78bcdea40cc03da417f383d0d7e222321ae1abe1",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_public_worker.py",
+      "sourceSha256": "9a67405e63f53f85b46ddb71316ee684fff18abbc8d9f74250ebea3db5ded192",
+      "exportSha256": "9a67405e63f53f85b46ddb71316ee684fff18abbc8d9f74250ebea3db5ded192",
+      "transformations": []
+    },
+    {
       "path": "deploy/installer/company_quota_service.py",
-      "sourceSha256": "ce27f04a0b007b4eb9c41a7fae24aba18cdcc2e5a9d457b64f7930c89e676781",
-      "exportSha256": "ce27f04a0b007b4eb9c41a7fae24aba18cdcc2e5a9d457b64f7930c89e676781",
+      "sourceSha256": "0b7818f1d2bd400a513e14333e2941061efe4db67f7cad7f4c93e6ca91f17694",
+      "exportSha256": "0b7818f1d2bd400a513e14333e2941061efe4db67f7cad7f4c93e6ca91f17694",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_quota_units.py",
-      "sourceSha256": "baf0094f08c774824553436f78b96d022749bd01193dc3bb6d34d8730cf53fa4",
-      "exportSha256": "baf0094f08c774824553436f78b96d022749bd01193dc3bb6d34d8730cf53fa4",
+      "sourceSha256": "00fa6e16f3e731718b49cf2d4bea609792a3afc7bf4d312a48821db8f1a0bdb2",
+      "exportSha256": "00fa6e16f3e731718b49cf2d4bea609792a3afc7bf4d312a48821db8f1a0bdb2",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_quota_worker.py",
-      "sourceSha256": "d3b7667d1f9b212e40321c8a6d03d17bbad6b4d9ad015cf4e42efda910f78f42",
-      "exportSha256": "d3b7667d1f9b212e40321c8a6d03d17bbad6b4d9ad015cf4e42efda910f78f42",
+      "sourceSha256": "d910741be0dfb3a2aa5ef91156a79ac425b78082d6c0f6bd36b603462a52b0e9",
+      "exportSha256": "d910741be0dfb3a2aa5ef91156a79ac425b78082d6c0f6bd36b603462a52b0e9",
       "transformations": []
     },
     {
@@ -1501,20 +1681,20 @@
     },
     {
       "path": "deploy/installer/company_render_io.py",
-      "sourceSha256": "7bc082759ba4a233ac0b0b4e4089ebe18692f9643c4a89162d9ef3c90630668a",
-      "exportSha256": "7bc082759ba4a233ac0b0b4e4089ebe18692f9643c4a89162d9ef3c90630668a",
+      "sourceSha256": "3a69150d729eaf7bc71c3589ff30605bf259ce854d0ddd20054d88a9bc1f2cd0",
+      "exportSha256": "3a69150d729eaf7bc71c3589ff30605bf259ce854d0ddd20054d88a9bc1f2cd0",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_render_verify.py",
-      "sourceSha256": "6f381f9c447fac4b3fb5851f4262dd149fa7ebf7768c67285e52213c25727ff4",
-      "exportSha256": "6f381f9c447fac4b3fb5851f4262dd149fa7ebf7768c67285e52213c25727ff4",
+      "sourceSha256": "cd22291477376303f7023a8245e87f82087d231ab05ada488d008d145d8fd311",
+      "exportSha256": "cd22291477376303f7023a8245e87f82087d231ab05ada488d008d145d8fd311",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_render_worker.py",
-      "sourceSha256": "58e8d97fda514767549ea0ded7ab5edb736b64735477332a6bd71157f82d9197",
-      "exportSha256": "58e8d97fda514767549ea0ded7ab5edb736b64735477332a6bd71157f82d9197",
+      "sourceSha256": "0e87d0c7a2ab5c6c6795650e95d69fcc9b443ca85fdc5c8e82a1edcd74caa1d0",
+      "exportSha256": "0e87d0c7a2ab5c6c6795650e95d69fcc9b443ca85fdc5c8e82a1edcd74caa1d0",
       "transformations": []
     },
     {
@@ -1531,20 +1711,32 @@
     },
     {
       "path": "deploy/installer/company_request_intake.py",
-      "sourceSha256": "0ed767f9b8195f9521af4b93daea71dadc8ce2d4fffe72e61a16347e4467acb3",
-      "exportSha256": "0ed767f9b8195f9521af4b93daea71dadc8ce2d4fffe72e61a16347e4467acb3",
+      "sourceSha256": "eb8cae6e70ee7a4db65d4efe7fd55a048f2471708582d623b956f32466ca122f",
+      "exportSha256": "eb8cae6e70ee7a4db65d4efe7fd55a048f2471708582d623b956f32466ca122f",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_retention_effects.py",
-      "sourceSha256": "226a8e02a63e54114bc486b144b51d1d795ee394458e4de1d9253727ca75fbd4",
-      "exportSha256": "226a8e02a63e54114bc486b144b51d1d795ee394458e4de1d9253727ca75fbd4",
+      "sourceSha256": "e8077fcfe3bffdc656eaa80c4cd34c3f35d3ce3aec3f8d3016431d0673d45d3e",
+      "exportSha256": "e8077fcfe3bffdc656eaa80c4cd34c3f35d3ce3aec3f8d3016431d0673d45d3e",
       "transformations": []
     },
     {
       "path": "deploy/installer/company_retention_records.py",
       "sourceSha256": "54dc8599ca111a8319d5af7e8f89138a524fbe0d99b3faff91bc6ba57bae9230",
       "exportSha256": "54dc8599ca111a8319d5af7e8f89138a524fbe0d99b3faff91bc6ba57bae9230",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_runtime_artifact.py",
+      "sourceSha256": "c977085e1b9a37fe8140d19c5982c57a57479e66a341dc0b46bb6b07fc8bbd78",
+      "exportSha256": "c977085e1b9a37fe8140d19c5982c57a57479e66a341dc0b46bb6b07fc8bbd78",
+      "transformations": []
+    },
+    {
+      "path": "deploy/installer/company_runtime_bootstrap.py",
+      "sourceSha256": "0d2334a686bdcb7a63e3b80aa7a35c2c39936833aee0974de11554c6aeaa1494",
+      "exportSha256": "0d2334a686bdcb7a63e3b80aa7a35c2c39936833aee0974de11554c6aeaa1494",
       "transformations": []
     },
     {
@@ -1633,8 +1825,8 @@
     },
     {
       "path": "docs/admin-guide.md",
-      "sourceSha256": "234b52f85d12b8677b9553c0a298a572c8b6bea1b6ed694fb310c3e545cbd01b",
-      "exportSha256": "234b52f85d12b8677b9553c0a298a572c8b6bea1b6ed694fb310c3e545cbd01b",
+      "sourceSha256": "8928f68a9564fdb4310ebca2fd42c680d64e8387ae529814bdb2d4e300b14a80",
+      "exportSha256": "8928f68a9564fdb4310ebca2fd42c680d64e8387ae529814bdb2d4e300b14a80",
       "transformations": []
     },
     {
@@ -1656,6 +1848,12 @@
       "transformations": []
     },
     {
+      "path": "docs/bootstrap-authentication.md",
+      "sourceSha256": "1ac00b4a05cb17efdfb135768307b83f18fcc3625c0b73eca48f0361e3aef427",
+      "exportSha256": "1ac00b4a05cb17efdfb135768307b83f18fcc3625c0b73eca48f0361e3aef427",
+      "transformations": []
+    },
+    {
       "path": "docs/captured-owner-identity.md",
       "sourceSha256": "9a4e36d1fa005a088e2cfa6f75c8ae44ae0a60288fddf40d0d626c8c2f0e3da9",
       "exportSha256": "9a4e36d1fa005a088e2cfa6f75c8ae44ae0a60288fddf40d0d626c8c2f0e3da9",
@@ -1668,12 +1866,24 @@
       "transformations": []
     },
     {
+      "path": "docs/company-acme-lifecycle.md",
+      "sourceSha256": "e5ff7368409aecdfd2b5ddeb4bdf62cc0abbedcdafff8f21ab6d666ab56c8395",
+      "exportSha256": "e5ff7368409aecdfd2b5ddeb4bdf62cc0abbedcdafff8f21ab6d666ab56c8395",
+      "transformations": []
+    },
+    {
       "path": "docs/company-artifact-store.md",
       "sourceSha256": "65204f53c3a8fe4afd6bb4ab0513272343c4e1e1dfcd5a003991ca5fe11e062f",
       "exportSha256": "4a6209725ae4c3511e10ce268e56d4f9d5d9eff202114f524d928829b6638b39",
       "transformations": [
         "Remove link to private installation evidence or trial access tooling"
       ]
+    },
+    {
+      "path": "docs/company-boot-persistence.md",
+      "sourceSha256": "4a645596991ea082fcec970944d3682b8b3c2562550a3efa873b3243497730d5",
+      "exportSha256": "4a645596991ea082fcec970944d3682b8b3c2562550a3efa873b3243497730d5",
+      "transformations": []
     },
     {
       "path": "docs/company-captured-startup.md",
@@ -1685,8 +1895,8 @@
     },
     {
       "path": "docs/company-foundation-entry.md",
-      "sourceSha256": "f3bd223aa17248b077d5b1bbc01cec76ea731ab64e655e3e460c301c3ebc6550",
-      "exportSha256": "63799a471481e5e9a8f13eb9b995f1b6c376107f5a33678193205d97a76ae324",
+      "sourceSha256": "8da0f06dc3b6f47fa23e2c2e94a5e3f4570e27165b910bdebf983f5696cf0235",
+      "exportSha256": "7ba88de8a4a861a79bd32ca3e3e0cbf6cb6bf569481c7543f51fa22c39629009",
       "transformations": [
         "Remove link to private installation evidence or trial access tooling"
       ]
@@ -1709,16 +1919,34 @@
     },
     {
       "path": "docs/company-platform-source.md",
-      "sourceSha256": "e87f65c66f5a7d8494bb21a85112eec84daf16131abbaac6dd1639c1aa80bf31",
-      "exportSha256": "af5c9f585102f2390d649cc376b082de09accc1b94f8645497c2a204c0c37adc",
+      "sourceSha256": "a3a6079c0400c54ccfd53b2e77ff30722ae8adb343596b82f6a560facaeab886",
+      "exportSha256": "2fb2b1252f3979a9d3444973f4dc1fce42c1ab9407eff93665d09323bf626941",
       "transformations": [
         "Remove link to private installation evidence or trial access tooling"
       ]
     },
     {
+      "path": "docs/company-prerequisite-admission.md",
+      "sourceSha256": "ee2be0404320180a9e1156dbb0cca4082399e8bb222d403b690af6c576571772",
+      "exportSha256": "ee2be0404320180a9e1156dbb0cca4082399e8bb222d403b690af6c576571772",
+      "transformations": []
+    },
+    {
+      "path": "docs/company-prerequisites.md",
+      "sourceSha256": "0dcdab403f8209f672a1be25b9f9dea58635be60858ac73fd52ef689dce7ac89",
+      "exportSha256": "0dcdab403f8209f672a1be25b9f9dea58635be60858ac73fd52ef689dce7ac89",
+      "transformations": []
+    },
+    {
+      "path": "docs/company-public-services.md",
+      "sourceSha256": "05a41aa650dc2216364a263c90eea4346822102b63a9abfa6741f7f48e0c5e66",
+      "exportSha256": "05a41aa650dc2216364a263c90eea4346822102b63a9abfa6741f7f48e0c5e66",
+      "transformations": []
+    },
+    {
       "path": "docs/company-release-trust.md",
-      "sourceSha256": "40cfd0e3741d38c8131370b5814afd84572423ac36a0ccf243498578e738cc7a",
-      "exportSha256": "40cfd0e3741d38c8131370b5814afd84572423ac36a0ccf243498578e738cc7a",
+      "sourceSha256": "204ce853b2d01a025fa8eb98493c45f7d9e34202dace3093f8cff867e1f6287e",
+      "exportSha256": "204ce853b2d01a025fa8eb98493c45f7d9e34202dace3093f8cff867e1f6287e",
       "transformations": []
     },
     {
@@ -1728,6 +1956,18 @@
       "transformations": [
         "Remove link to private installation evidence or trial access tooling"
       ]
+    },
+    {
+      "path": "docs/company-runtime-artifacts.md",
+      "sourceSha256": "0213843c0c7dc46722d93fa9f800b0871a7337b1e43ab7d52358a454468ab5cf",
+      "exportSha256": "0213843c0c7dc46722d93fa9f800b0871a7337b1e43ab7d52358a454468ab5cf",
+      "transformations": []
+    },
+    {
+      "path": "docs/company-runtime-bootstrap.md",
+      "sourceSha256": "65ea4ac4e9b7fb23da8fb0cd24cfa7a3b1b7c0e2171ae46c57aee414ba1d1fca",
+      "exportSha256": "65ea4ac4e9b7fb23da8fb0cd24cfa7a3b1b7c0e2171ae46c57aee414ba1d1fca",
+      "transformations": []
     },
     {
       "path": "docs/company-runtime-loader.md",
@@ -1745,16 +1985,16 @@
     },
     {
       "path": "docs/company-source-tree.md",
-      "sourceSha256": "e7afd072eb8caca28a6afc9980a133b2ce78cd116b995f28e2709b9f87223fab",
-      "exportSha256": "0e21772e739ddb2d44074a91d0e9170e7c07d4d44ad484dcf362bb250d9c821f",
+      "sourceSha256": "dda3c15b2681fbe3c7c6731cba5f77e30e6b48189d89e7bff829b87aa13c272e",
+      "exportSha256": "bf0b8ed6bb59ff1079da9445b2b8d7a6718cfae57146c11b0dcb68b07051edc2",
       "transformations": [
         "Remove link to private installation evidence or trial access tooling"
       ]
     },
     {
       "path": "docs/company-source.md",
-      "sourceSha256": "50b5e341de6fbe1d57f4b137ef62d4d6b6025b0e121fb46581c0290f65a71f18",
-      "exportSha256": "50b5e341de6fbe1d57f4b137ef62d4d6b6025b0e121fb46581c0290f65a71f18",
+      "sourceSha256": "6593094d652ad76d60064d68d5927702aa704ebab35b7bd3c4d3122762b0cec0",
+      "exportSha256": "6593094d652ad76d60064d68d5927702aa704ebab35b7bd3c4d3122762b0cec0",
       "transformations": []
     },
     {
@@ -1765,8 +2005,8 @@
     },
     {
       "path": "docs/dependency-license-inventory.json",
-      "sourceSha256": "65dae75dd65045716bc9c2d8c6352bb869e0198934c31d065ad6640888f9abdb",
-      "exportSha256": "65dae75dd65045716bc9c2d8c6352bb869e0198934c31d065ad6640888f9abdb",
+      "sourceSha256": "df7ab60b1a52fdacff76504a0d836e56b0c0ed37d987e896e1e679b0e7b59199",
+      "exportSha256": "df7ab60b1a52fdacff76504a0d836e56b0c0ed37d987e896e1e679b0e7b59199",
       "transformations": []
     },
     {
@@ -1801,14 +2041,14 @@
     },
     {
       "path": "docs/guided-private-installation.md",
-      "sourceSha256": "64f3d3ce69deacf84e33e1a6317340d14927d1f14c2d095828c8521c1f179929",
-      "exportSha256": "64f3d3ce69deacf84e33e1a6317340d14927d1f14c2d095828c8521c1f179929",
+      "sourceSha256": "e99a57d7baba3a644cf336176effb2c8538003d074698d5a0e5c14a86faae0ce",
+      "exportSha256": "e99a57d7baba3a644cf336176effb2c8538003d074698d5a0e5c14a86faae0ce",
       "transformations": []
     },
     {
       "path": "docs/guided-request-intake.md",
-      "sourceSha256": "8e6deea9937808ae370b5d14462472a380ea77f93a2dda8a53772f869f8ad7a0",
-      "exportSha256": "8e6deea9937808ae370b5d14462472a380ea77f93a2dda8a53772f869f8ad7a0",
+      "sourceSha256": "478b35f21b4296ec311e248ab4b5f4f513c33628c1d922adbd4b0c5c9748165b",
+      "exportSha256": "478b35f21b4296ec311e248ab4b5f4f513c33628c1d922adbd4b0c5c9748165b",
       "transformations": []
     },
     {
@@ -1841,7 +2081,7 @@
     },
     {
       "path": "docs/implementation-status.md",
-      "sourceSha256": "1b2df42e5408950046568b84c854d2c5f74c2984a8d427268ab8a40c5cdd1684",
+      "sourceSha256": "22bc79840ec6a6916171267e0898f4e0318c714ad6b2e2e969d2f5ea461d6b2c",
       "exportSha256": "7a2757562e982754c5e4518e1f08e9f108196743c29ea4f064faf1133094ede1",
       "transformations": [
         "Replace private installation chronology with public scope and procedures"
@@ -1854,6 +2094,12 @@
       "transformations": []
     },
     {
+      "path": "docs/installation-evidence-2026-11.md",
+      "sourceSha256": "42fc05e8b67efa70c778fdd1924ab7adfcf643de070fc9a053caa0e5832b164c",
+      "exportSha256": "42fc05e8b67efa70c778fdd1924ab7adfcf643de070fc9a053caa0e5832b164c",
+      "transformations": []
+    },
+    {
       "path": "docs/installation-identity.md",
       "sourceSha256": "65e6f6be18f849c0c073238a7fe572b88b167b1a1a7e31e4a3ed57cf833885a9",
       "exportSha256": "65e6f6be18f849c0c073238a7fe572b88b167b1a1a7e31e4a3ed57cf833885a9",
@@ -1861,22 +2107,22 @@
     },
     {
       "path": "docs/installation-readiness.md",
-      "sourceSha256": "6665a3781cd4493f2c5ccdf34e8eb8f3cb8e01f92c1a6e458accbb242b343598",
-      "exportSha256": "6665a3781cd4493f2c5ccdf34e8eb8f3cb8e01f92c1a6e458accbb242b343598",
+      "sourceSha256": "21269217fea02b79a694f8abb20e3358810e4f4bdd6fcd2ef325a715262752ea",
+      "exportSha256": "21269217fea02b79a694f8abb20e3358810e4f4bdd6fcd2ef325a715262752ea",
       "transformations": []
     },
     {
       "path": "docs/installer-materialization.md",
-      "sourceSha256": "37a6a59dd4f436f397ca425f1bf9fdbe2eced961ac021bfba3435b90b1ab0bda",
-      "exportSha256": "b554a6c185a4850e5189244dc228f16501f1587fc68fc4c2a2e69652a55084cb",
+      "sourceSha256": "83f8d31184b2513d4239d1a00c0995cb8f02c80e4d2d828e033f5fbbefce414f",
+      "exportSha256": "f4b0e2fe01acd6e3ed7d564459fd804005eb2e3c1eb22e0ddd4e0be6f0ac4deb",
       "transformations": [
         "Remove link to private installation evidence or trial access tooling"
       ]
     },
     {
       "path": "docs/installer-parent.md",
-      "sourceSha256": "d4993f4266ee7745b31c8c302864d9ca024fa5ce5875faf591486a6ab6c587cf",
-      "exportSha256": "d4993f4266ee7745b31c8c302864d9ca024fa5ce5875faf591486a6ab6c587cf",
+      "sourceSha256": "4f9ba226e444a543d4aae65310a787d170377e3d37724125a57fc1f82c4981eb",
+      "exportSha256": "4f9ba226e444a543d4aae65310a787d170377e3d37724125a57fc1f82c4981eb",
       "transformations": []
     },
     {
@@ -1931,8 +2177,8 @@
     },
     {
       "path": "docs/native-configuration-stage.md",
-      "sourceSha256": "bd1d05707c98aa20825402a0d9654026649e29fdcfc7288fb6db986375a7092f",
-      "exportSha256": "bd1d05707c98aa20825402a0d9654026649e29fdcfc7288fb6db986375a7092f",
+      "sourceSha256": "f4393a6fa7012cb3360253391a586b17c78399a50ae9792285e0c8e52c34af78",
+      "exportSha256": "f4393a6fa7012cb3360253391a586b17c78399a50ae9792285e0c8e52c34af78",
       "transformations": []
     },
     {
@@ -1961,8 +2207,8 @@
     },
     {
       "path": "docs/native-retention-worker.md",
-      "sourceSha256": "768cfa960e266bb259fc0057953366011af30ecc6cf831ea078af54507a3754a",
-      "exportSha256": "768cfa960e266bb259fc0057953366011af30ecc6cf831ea078af54507a3754a",
+      "sourceSha256": "aaf94be971f4516d6217636ea328967d805b8b872ed80bf69f8e8b0c8e3df2bb",
+      "exportSha256": "aaf94be971f4516d6217636ea328967d805b8b872ed80bf69f8e8b0c8e3df2bb",
       "transformations": []
     },
     {
@@ -1985,11 +2231,89 @@
     },
     {
       "path": "docs/operations.md",
-      "sourceSha256": "37562acc41a5134aa1716e3aea9412d1295e50a34cbca385c29faeecdbf6a62a",
-      "exportSha256": "bd12426ea026bda4a4f5cc43a77f6c792dd6048eb754c4d98c7a5eec7125dc60",
+      "sourceSha256": "bf27376ad747676d7d9892249217955fff63782cf4724610ca47bb3acd65d761",
+      "exportSha256": "42be1d9352fc2d7f47ce9d0cf7b94a7af2f4d70126e70fd34d578a8c5cce79ab",
       "transformations": [
         "Remove link to private installation evidence or trial access tooling"
       ]
+    },
+    {
+      "path": "docs/owner-engine-activation.md",
+      "sourceSha256": "c5e35c5ec7df94bcf332653d1dc84ab49ac32048432d4927ca8020e75b468daa",
+      "exportSha256": "c5e35c5ec7df94bcf332653d1dc84ab49ac32048432d4927ca8020e75b468daa",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-engine-files.md",
+      "sourceSha256": "fb3cfadf81fd6546e528ea2dd52c268e0cd05c76bd64b5f8a8fdeff747a21e9f",
+      "exportSha256": "fb3cfadf81fd6546e528ea2dd52c268e0cd05c76bd64b5f8a8fdeff747a21e9f",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-engine-install.md",
+      "sourceSha256": "eae1c8e5fc77dbf41912c3dd16564e956b4ddeb4b85fb5f8a487f2ad9435ea28",
+      "exportSha256": "eae1c8e5fc77dbf41912c3dd16564e956b4ddeb4b85fb5f8a487f2ad9435ea28",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-engine-pack.md",
+      "sourceSha256": "09ef18cd6e625e845a2675a29a3f1f719789adfa6831dde2e6d8e4070b1e4e08",
+      "exportSha256": "09ef18cd6e625e845a2675a29a3f1f719789adfa6831dde2e6d8e4070b1e4e08",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-engine.md",
+      "sourceSha256": "3779884affa6db52c622853deb8d0e7716f253fef24b2ee60ebcc360dc96e2cc",
+      "exportSha256": "3779884affa6db52c622853deb8d0e7716f253fef24b2ee60ebcc360dc96e2cc",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-images.md",
+      "sourceSha256": "2c015442a3a2a0a3f9f8f2f9cb834f5a66fd86e073c9612f7632ee55fcb89f8b",
+      "exportSha256": "2c015442a3a2a0a3f9f8f2f9cb834f5a66fd86e073c9612f7632ee55fcb89f8b",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-platform.md",
+      "sourceSha256": "80e57d1982c09be86bbab182dcc1b4f636c51f5fb92a2b22250c39a4a73be974",
+      "exportSha256": "80e57d1982c09be86bbab182dcc1b4f636c51f5fb92a2b22250c39a4a73be974",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-prerequisites.md",
+      "sourceSha256": "f2dd5ff33d3a5e44481bb9ba72e55fda2097fcd5104d0da670242b1fbb133135",
+      "exportSha256": "f2dd5ff33d3a5e44481bb9ba72e55fda2097fcd5104d0da670242b1fbb133135",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-source.md",
+      "sourceSha256": "44e575e73b43b90488384853004c521969983abd4ecc39e949d20ef54e41e3bb",
+      "exportSha256": "44e575e73b43b90488384853004c521969983abd4ecc39e949d20ef54e41e3bb",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-storage-report.md",
+      "sourceSha256": "5f409a19dbd1de62e963234af8a4e5a09987404788820647417cb5657fad0c5c",
+      "exportSha256": "5f409a19dbd1de62e963234af8a4e5a09987404788820647417cb5657fad0c5c",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-storage.md",
+      "sourceSha256": "d041688eaff603171e3244ea3bbe3798555a387039a4ed5323673e5c9d2d7f94",
+      "exportSha256": "d041688eaff603171e3244ea3bbe3798555a387039a4ed5323673e5c9d2d7f94",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-tool-check.md",
+      "sourceSha256": "89cf65c4667533de672d3ee66fb174538e77b54a218afe7794a10ff0689c182d",
+      "exportSha256": "89cf65c4667533de672d3ee66fb174538e77b54a218afe7794a10ff0689c182d",
+      "transformations": []
+    },
+    {
+      "path": "docs/owner-tool-image.md",
+      "sourceSha256": "499a5ca25be1899deba335bc1e67fd5150f7140a41e7ddb0b4e4d6d5f8ae8013",
+      "exportSha256": "499a5ca25be1899deba335bc1e67fd5150f7140a41e7ddb0b4e4d6d5f8ae8013",
+      "transformations": []
     },
     {
       "path": "docs/private-session-recovery.md",
@@ -2013,14 +2337,14 @@
     },
     {
       "path": "docs/public-dependency-advisories.md",
-      "sourceSha256": "ba8b462f34c7420646766eff21cebd2a65c2a7660157503c54e289ac7c286529",
-      "exportSha256": "ba8b462f34c7420646766eff21cebd2a65c2a7660157503c54e289ac7c286529",
+      "sourceSha256": "a82c107f991bf056777e3096456e5c6564b020db3ad80c33f3cd0828e96ec3d6",
+      "exportSha256": "a82c107f991bf056777e3096456e5c6564b020db3ad80c33f3cd0828e96ec3d6",
       "transformations": []
     },
     {
       "path": "docs/public-security-audit.md",
-      "sourceSha256": "1dd04d7e6fde2b56094bc27b07f2fcf0e7ef6b479f2684a12063a44b82a79df5",
-      "exportSha256": "1dd04d7e6fde2b56094bc27b07f2fcf0e7ef6b479f2684a12063a44b82a79df5",
+      "sourceSha256": "b7990bad5e5f4dde5fbdd5b85142a0f0d444beb5af82e0248639f274fbe3b724",
+      "exportSha256": "b7990bad5e5f4dde5fbdd5b85142a0f0d444beb5af82e0248639f274fbe3b724",
       "transformations": []
     },
     {
@@ -2048,9 +2372,15 @@
       "transformations": []
     },
     {
+      "path": "docs/runtime-archive-admission.md",
+      "sourceSha256": "367d27ab902e9c56462f3e11881925b9a193a6e51aaaf4bd64c7bc6ef27ca546",
+      "exportSha256": "367d27ab902e9c56462f3e11881925b9a193a6e51aaaf4bd64c7bc6ef27ca546",
+      "transformations": []
+    },
+    {
       "path": "docs/runtime-archive-verification.md",
-      "sourceSha256": "ff55379e8b3970ae007410eb0f14f409f61e3f78eaf2a37e86dc4c45d58597c3",
-      "exportSha256": "ff55379e8b3970ae007410eb0f14f409f61e3f78eaf2a37e86dc4c45d58597c3",
+      "sourceSha256": "a3574268c0bd84b8c8fef2d467452bbf945c8394da5a263d762dbf970d7fcf0a",
+      "exportSha256": "a3574268c0bd84b8c8fef2d467452bbf945c8394da5a263d762dbf970d7fcf0a",
       "transformations": []
     },
     {
@@ -2092,6 +2422,12 @@
       "transformations": []
     },
     {
+      "path": "docs/setup-vm.md",
+      "sourceSha256": "e1dfc89b22673d1298aacf8d3d838d5cef94d6fe424d66424b91815dc0f0b0db",
+      "exportSha256": "e1dfc89b22673d1298aacf8d3d838d5cef94d6fe424d66424b91815dc0f0b0db",
+      "transformations": []
+    },
+    {
       "path": "docs/shared-testing-allowance.md",
       "sourceSha256": "3b2d8251b188ae1accbd12bab34b613f1cc2c16ffad601978fd1ca096eb6c6f3",
       "exportSha256": "325c638c0c7947a8130db791fb0e8ec2f8d80d592777cead6fb106499602c640",
@@ -2101,8 +2437,8 @@
     },
     {
       "path": "docs/source-scanner-coverage.md",
-      "sourceSha256": "21e5cdcdb115d3c90926cbd0318d5d412d6ba3f0277d30e6a1b999f906d263f9",
-      "exportSha256": "21e5cdcdb115d3c90926cbd0318d5d412d6ba3f0277d30e6a1b999f906d263f9",
+      "sourceSha256": "f8530c4af9ecbce06392d71d1df55f42adcbb483364a6ff0850915a994a5176f",
+      "exportSha256": "f8530c4af9ecbce06392d71d1df55f42adcbb483364a6ff0850915a994a5176f",
       "transformations": []
     },
     {
@@ -2149,8 +2485,8 @@
     },
     {
       "path": "docs/third-party-licenses.md",
-      "sourceSha256": "c7d5f3e866423037032e712712d75fad98626339b9032cca482b5b43b960a775",
-      "exportSha256": "c7d5f3e866423037032e712712d75fad98626339b9032cca482b5b43b960a775",
+      "sourceSha256": "e10b2d75e9c92c53a6bda18d599dcc2d566557ebfc086667aeae0c517396ff9f",
+      "exportSha256": "e10b2d75e9c92c53a6bda18d599dcc2d566557ebfc086667aeae0c517396ff9f",
       "transformations": []
     },
     {
@@ -2161,14 +2497,14 @@
     },
     {
       "path": "models/catalog.json",
-      "sourceSha256": "ef045bfaeec721c69a2753c61c5222cfa2a261b7f4c90e7246aacb8b2b229d2c",
-      "exportSha256": "ef045bfaeec721c69a2753c61c5222cfa2a261b7f4c90e7246aacb8b2b229d2c",
+      "sourceSha256": "3aa368a05e7df0a32376da23cb0836eca95e7edf8b33b43e739c3e697041e75e",
+      "exportSha256": "3aa368a05e7df0a32376da23cb0836eca95e7edf8b33b43e739c3e697041e75e",
       "transformations": []
     },
     {
       "path": "models/dms-reviewed-public-npm.json",
-      "sourceSha256": "cf8752fce6e6c2c9a986c1d8c73c32f89228119d31ad1824de2e5ad0d7ccefbf",
-      "exportSha256": "cf8752fce6e6c2c9a986c1d8c73c32f89228119d31ad1824de2e5ad0d7ccefbf",
+      "sourceSha256": "f835633efb7fe210acb1425089c4de7948634e2ad84be4fb91316f7b6a5008be",
+      "exportSha256": "f835633efb7fe210acb1425089c4de7948634e2ad84be4fb91316f7b6a5008be",
       "transformations": []
     },
     {
@@ -2185,20 +2521,20 @@
     },
     {
       "path": "models/platform-reviewed-public-npm.json",
-      "sourceSha256": "92cc2e887e656159489eb5a267adfb615bc1cbbc4dc80ecc3fa726ee7b9fd8db",
-      "exportSha256": "92cc2e887e656159489eb5a267adfb615bc1cbbc4dc80ecc3fa726ee7b9fd8db",
+      "sourceSha256": "b919bb34dc13f3985f60563a40daf769af8115d3b938730b61da4ecb9da06693",
+      "exportSha256": "b919bb34dc13f3985f60563a40daf769af8115d3b938730b61da4ecb9da06693",
       "transformations": []
     },
     {
       "path": "package-lock.json",
-      "sourceSha256": "5a9fc4d49f1cdc4dac59076d56e082065c2eb55a7dd7d787382435899d995b07",
-      "exportSha256": "5a9fc4d49f1cdc4dac59076d56e082065c2eb55a7dd7d787382435899d995b07",
+      "sourceSha256": "635376ac7f1d06158d3117805c549c38d3a27c61a721fc9bc39f0f8d775bace4",
+      "exportSha256": "635376ac7f1d06158d3117805c549c38d3a27c61a721fc9bc39f0f8d775bace4",
       "transformations": []
     },
     {
       "path": "package.json",
-      "sourceSha256": "5f78c00309118afdf9398aa5d8d7793a6db6965917f1cfa3e3ea3722b12720be",
-      "exportSha256": "5f78c00309118afdf9398aa5d8d7793a6db6965917f1cfa3e3ea3722b12720be",
+      "sourceSha256": "322db139df870c06472ba611e4e0b922c80686916631d7fab6a70ae9478c7f3a",
+      "exportSha256": "322db139df870c06472ba611e4e0b922c80686916631d7fab6a70ae9478c7f3a",
       "transformations": []
     },
     {
@@ -2274,9 +2610,15 @@
       "transformations": []
     },
     {
+      "path": "packages/core/src/model-schema.ts",
+      "sourceSha256": "d74376b193403338555c11b8dc65d67bd0213677ebf1a97886cf594da7296b5f",
+      "exportSha256": "d74376b193403338555c11b8dc65d67bd0213677ebf1a97886cf594da7296b5f",
+      "transformations": []
+    },
+    {
       "path": "packages/core/src/models.ts",
-      "sourceSha256": "c4b0833f6a27cc40988586c368b5252cb6e245cde57e14bee543708291c090c1",
-      "exportSha256": "c4b0833f6a27cc40988586c368b5252cb6e245cde57e14bee543708291c090c1",
+      "sourceSha256": "1b350e144018701618dc686da112ffc546f9a55514d372151924e9eed8c6389b",
+      "exportSha256": "1b350e144018701618dc686da112ffc546f9a55514d372151924e9eed8c6389b",
       "transformations": []
     },
     {
@@ -2382,6 +2724,12 @@
       "transformations": []
     },
     {
+      "path": "packages/core/test/model-schema.test.ts",
+      "sourceSha256": "2764644c55a653283fbe07b9a56ac65caa41b843c40fb819082882c0f23e3775",
+      "exportSha256": "2764644c55a653283fbe07b9a56ac65caa41b843c40fb819082882c0f23e3775",
+      "transformations": []
+    },
+    {
       "path": "packages/core/test/model-snapshot.test.ts",
       "sourceSha256": "27a573e3a07e1ff5d163efdd25c3b9ae6fbaa58701bfd436a27ce118f6e43055",
       "exportSha256": "27a573e3a07e1ff5d163efdd25c3b9ae6fbaa58701bfd436a27ce118f6e43055",
@@ -2419,8 +2767,8 @@
     },
     {
       "path": "scripts/autosoft.sh",
-      "sourceSha256": "9de2b2953f19fe312a3e3fc4f186c00c62acd7afc518a322c73c5a999194526d",
-      "exportSha256": "9de2b2953f19fe312a3e3fc4f186c00c62acd7afc518a322c73c5a999194526d",
+      "sourceSha256": "d3475120c897e1b875b87ee02df27c04276d7089c0aea1c4968cfaa90d8a9dea",
+      "exportSha256": "d3475120c897e1b875b87ee02df27c04276d7089c0aea1c4968cfaa90d8a9dea",
       "transformations": []
     },
     {
@@ -2436,27 +2784,33 @@
       "transformations": []
     },
     {
+      "path": "scripts/boot_binding_refresh.py",
+      "sourceSha256": "d6441e1fbc7e153c130c52eb93b5297724d9d1f27c6d3183a262307f50e57084",
+      "exportSha256": "d6441e1fbc7e153c130c52eb93b5297724d9d1f27c6d3183a262307f50e57084",
+      "transformations": []
+    },
+    {
       "path": "scripts/bootstrap.py",
-      "sourceSha256": "0417255ff7c8b86d645812dd45b6f2dedfef8ca92f555bc3371a65c52e9ab1f8",
-      "exportSha256": "0417255ff7c8b86d645812dd45b6f2dedfef8ca92f555bc3371a65c52e9ab1f8",
+      "sourceSha256": "22cf1990ca553edc2c939da9d289f9c0b67eaa05c01a5cf5d0ad959cdc512533",
+      "exportSha256": "22cf1990ca553edc2c939da9d289f9c0b67eaa05c01a5cf5d0ad959cdc512533",
       "transformations": []
     },
     {
       "path": "scripts/build-company-release.sh",
-      "sourceSha256": "2fadcddbeb3850a44c0df9b58f7b4d03e8a5447ba7481cf8c96c76ec5d9039d4",
-      "exportSha256": "2fadcddbeb3850a44c0df9b58f7b4d03e8a5447ba7481cf8c96c76ec5d9039d4",
+      "sourceSha256": "8b52e1d90f4aa125a1aff7f63d785ef7c8ccd366bc9c29946a7bfc1ae8b53f73",
+      "exportSha256": "8b52e1d90f4aa125a1aff7f63d785ef7c8ccd366bc9c29946a7bfc1ae8b53f73",
       "transformations": []
     },
     {
       "path": "scripts/certificates.sh",
-      "sourceSha256": "b91dd6bbdbe484090d989670287db387855085e302657fd44951cc8488ab51e6",
-      "exportSha256": "b91dd6bbdbe484090d989670287db387855085e302657fd44951cc8488ab51e6",
+      "sourceSha256": "65d74d148b8900f430daa485c4dd9767e48798d846999edd6bdcc8f4c1706b30",
+      "exportSha256": "65d74d148b8900f430daa485c4dd9767e48798d846999edd6bdcc8f4c1706b30",
       "transformations": []
     },
     {
       "path": "scripts/check-deployment.mjs",
-      "sourceSha256": "91c848c08805376fa106d4e52811f2c5e37a836820966c63b7975e8ab19bb07e",
-      "exportSha256": "91c848c08805376fa106d4e52811f2c5e37a836820966c63b7975e8ab19bb07e",
+      "sourceSha256": "eef2d8b3b7aeb6ec9f5080bdbac89eb9bfaa78a39ea9eec4efc7cf854d69b6d7",
+      "exportSha256": "eef2d8b3b7aeb6ec9f5080bdbac89eb9bfaa78a39ea9eec4efc7cf854d69b6d7",
       "transformations": []
     },
     {
@@ -2523,8 +2877,8 @@
     },
     {
       "path": "scripts/company_source.py",
-      "sourceSha256": "5819cb5de0c41bda6369fba308d4c1fc497068b4a533f4e7e2a4fad597e94bad",
-      "exportSha256": "5819cb5de0c41bda6369fba308d4c1fc497068b4a533f4e7e2a4fad597e94bad",
+      "sourceSha256": "7757b1f9d0c92efb3991fe10a1d9494462a3bae22f5576764c92c4221255aa7f",
+      "exportSha256": "7757b1f9d0c92efb3991fe10a1d9494462a3bae22f5576764c92c4221255aa7f",
       "transformations": []
     },
     {
@@ -2541,8 +2895,8 @@
     },
     {
       "path": "scripts/company_source_tree.py",
-      "sourceSha256": "cf30b7fc2327f182401781e897da4823dac44ba1afd25e5d7d681ddd93317f67",
-      "exportSha256": "cf30b7fc2327f182401781e897da4823dac44ba1afd25e5d7d681ddd93317f67",
+      "sourceSha256": "79b0da8b8072efe16b5a73e226293ffea8d2756b9f468806282705e323676bc5",
+      "exportSha256": "79b0da8b8072efe16b5a73e226293ffea8d2756b9f468806282705e323676bc5",
       "transformations": []
     },
     {
@@ -2595,20 +2949,20 @@
     },
     {
       "path": "scripts/install-runtime-gate.sh",
-      "sourceSha256": "9453f887fd647af9efdf149a18898b6312382e95c668a14cf3fbb3a3917272e9",
-      "exportSha256": "9453f887fd647af9efdf149a18898b6312382e95c668a14cf3fbb3a3917272e9",
+      "sourceSha256": "cbfb235883b2f18e66c06812360de22b2df1c1d10a19ea11d711efdb4c941c92",
+      "exportSha256": "cbfb235883b2f18e66c06812360de22b2df1c1d10a19ea11d711efdb4c941c92",
       "transformations": []
     },
     {
       "path": "scripts/install.sh",
-      "sourceSha256": "da2641bad616e40dc4d257b64833e3524be220f44e3251efcd9238806d963f72",
-      "exportSha256": "da2641bad616e40dc4d257b64833e3524be220f44e3251efcd9238806d963f72",
+      "sourceSha256": "558f9bc02b44d178c8cfa41e01f55aed98e9f9a2485a5f290f83fd711d664367",
+      "exportSha256": "558f9bc02b44d178c8cfa41e01f55aed98e9f9a2485a5f290f83fd711d664367",
       "transformations": []
     },
     {
       "path": "scripts/installation-status.py",
-      "sourceSha256": "d226d286a05ab745093c110f036c4b6a92bdda7ad2bbe358b6355ebd28290d1a",
-      "exportSha256": "d226d286a05ab745093c110f036c4b6a92bdda7ad2bbe358b6355ebd28290d1a",
+      "sourceSha256": "0892189187fc531f6d92b7a49846abc4e4301562f9f6a3422d622e422eb5cfb7",
+      "exportSha256": "0892189187fc531f6d92b7a49846abc4e4301562f9f6a3422d622e422eb5cfb7",
       "transformations": []
     },
     {
@@ -2619,26 +2973,26 @@
     },
     {
       "path": "scripts/installer_materialize.py",
-      "sourceSha256": "9d1a0e433fdc74ff9a448eef8161a1645c2bf4c929d320ff450ecd689c9685ae",
-      "exportSha256": "9d1a0e433fdc74ff9a448eef8161a1645c2bf4c929d320ff450ecd689c9685ae",
+      "sourceSha256": "479173cf25715047b9a26d729957a48db293ed8f6cf67e1fa568dfb9ac868534",
+      "exportSha256": "479173cf25715047b9a26d729957a48db293ed8f6cf67e1fa568dfb9ac868534",
       "transformations": []
     },
     {
       "path": "scripts/installer_parent.py",
-      "sourceSha256": "e8d0c9de63eec5f68f20cc559030c728f97d4c21090dc343370209472491c547",
-      "exportSha256": "e8d0c9de63eec5f68f20cc559030c728f97d4c21090dc343370209472491c547",
+      "sourceSha256": "6e3180db97b56ff238dacd76a30c9ca5ff2a6eae516a299ac2b9be294bd4ff91",
+      "exportSha256": "6e3180db97b56ff238dacd76a30c9ca5ff2a6eae516a299ac2b9be294bd4ff91",
       "transformations": []
     },
     {
       "path": "scripts/keycloak-provision.mjs",
-      "sourceSha256": "8e9d232c6e4eb7cf19e8c4b462dff6748e1a2d5e7c226faea1a85cd9f3656d75",
-      "exportSha256": "8e9d232c6e4eb7cf19e8c4b462dff6748e1a2d5e7c226faea1a85cd9f3656d75",
+      "sourceSha256": "b131247df6ddad7f7037ffb2f64277419c12f49932f8645f5cfa32e56904b8f5",
+      "exportSha256": "b131247df6ddad7f7037ffb2f64277419c12f49932f8645f5cfa32e56904b8f5",
       "transformations": []
     },
     {
       "path": "scripts/keycloak-provision.test.mjs",
-      "sourceSha256": "034bdea748e54bbfc02675c34e235793f95ff09c2e6b1cf023ab23aedffa8192",
-      "exportSha256": "034bdea748e54bbfc02675c34e235793f95ff09c2e6b1cf023ab23aedffa8192",
+      "sourceSha256": "77744a32975c2b3d8496eb28d05f01a6d1027f240f4997c834adf7dc2422ecb2",
+      "exportSha256": "77744a32975c2b3d8496eb28d05f01a6d1027f240f4997c834adf7dc2422ecb2",
       "transformations": []
     },
     {
@@ -2649,26 +3003,26 @@
     },
     {
       "path": "scripts/keycloak-verify.test.mjs",
-      "sourceSha256": "c0fafa2d86115a4056dfb563f614192560cf520864b7f7f2b5417269732ec842",
-      "exportSha256": "c0fafa2d86115a4056dfb563f614192560cf520864b7f7f2b5417269732ec842",
+      "sourceSha256": "3df7040a869a3595924b60efeb5eaba16e482963e2d742fb5ec4885c6adba1e2",
+      "exportSha256": "3df7040a869a3595924b60efeb5eaba16e482963e2d742fb5ec4885c6adba1e2",
       "transformations": []
     },
     {
       "path": "scripts/lib.sh",
-      "sourceSha256": "a8400b0938949315e13602788b24fcd1ae710d5ae46b395bcaa92db1d637b594",
-      "exportSha256": "a8400b0938949315e13602788b24fcd1ae710d5ae46b395bcaa92db1d637b594",
+      "sourceSha256": "2983d3476a0fc2bfef9ddded8c7c3b7d07ef14917060b769765cb25647ad9c1a",
+      "exportSha256": "2983d3476a0fc2bfef9ddded8c7c3b7d07ef14917060b769765cb25647ad9c1a",
       "transformations": []
     },
     {
       "path": "scripts/maintenance-broker-security.mjs",
-      "sourceSha256": "1cfce5ffb6ca3f97dbce36c8ecc6e06e8d3460f7c56e6cf2f39e98bbc3da73f4",
-      "exportSha256": "1cfce5ffb6ca3f97dbce36c8ecc6e06e8d3460f7c56e6cf2f39e98bbc3da73f4",
+      "sourceSha256": "7667adc8cebd9be69d0fc4b6594a19aea0055e4cc6644446d17170635203fc8c",
+      "exportSha256": "7667adc8cebd9be69d0fc4b6594a19aea0055e4cc6644446d17170635203fc8c",
       "transformations": []
     },
     {
       "path": "scripts/maintenance.py",
-      "sourceSha256": "8fea977ae884b5b609b3894c24ba2fb32093cc9822e54bc41f2e788e4af69c2f",
-      "exportSha256": "8fea977ae884b5b609b3894c24ba2fb32093cc9822e54bc41f2e788e4af69c2f",
+      "sourceSha256": "c7090c74774da8bfb0400ee923aa88e9cef51ce2ea6697416005c81379b5fe2c",
+      "exportSha256": "c7090c74774da8bfb0400ee923aa88e9cef51ce2ea6697416005c81379b5fe2c",
       "transformations": []
     },
     {
@@ -2708,6 +3062,198 @@
       "transformations": []
     },
     {
+      "path": "scripts/owner-engine-activate.sh",
+      "sourceSha256": "9a7f80676072b5347cebbca87ad69b14d7419f059a297e55d74cebf33887437b",
+      "exportSha256": "9a7f80676072b5347cebbca87ad69b14d7419f059a297e55d74cebf33887437b",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner-prerequisites.sh",
+      "sourceSha256": "925650aca203fda7fa80af795c2f1235b55ce8a2bfc4210e579b7ec4042f0522",
+      "exportSha256": "925650aca203fda7fa80af795c2f1235b55ce8a2bfc4210e579b7ec4042f0522",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_broker.py",
+      "sourceSha256": "7f3f1f4296e2dcb6cfa8eed70cae6ed821b329d330dab0d94c3ad5082122de7b",
+      "exportSha256": "7f3f1f4296e2dcb6cfa8eed70cae6ed821b329d330dab0d94c3ad5082122de7b",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_certificates.py",
+      "sourceSha256": "ffe9d30259800570ad4cac792bf237bb6a06a8b52d08c1d5a59925cf0f0e636a",
+      "exportSha256": "ffe9d30259800570ad4cac792bf237bb6a06a8b52d08c1d5a59925cf0f0e636a",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_data.py",
+      "sourceSha256": "2c3c94a56b447f34abd6a5cdae74e1de774e03b5046fce18692dbe266bfc82c2",
+      "exportSha256": "2c3c94a56b447f34abd6a5cdae74e1de774e03b5046fce18692dbe266bfc82c2",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_engine.py",
+      "sourceSha256": "f787d9168e6941ba9be6eaee19a62ea8843f9ab7115e94cffd78a84e4f0e46f9",
+      "exportSha256": "f787d9168e6941ba9be6eaee19a62ea8843f9ab7115e94cffd78a84e4f0e46f9",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_engine_files.py",
+      "sourceSha256": "d550c096e3bd5a5dba3971a2db8ed6da808b2783623ea5b9c8303d92f59f013b",
+      "exportSha256": "d550c096e3bd5a5dba3971a2db8ed6da808b2783623ea5b9c8303d92f59f013b",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_engine_install.py",
+      "sourceSha256": "9d3e80ae788b5378a8ac9c33cc37ff6936c3b1ad97ec587dcb6463e53d502f8e",
+      "exportSha256": "9d3e80ae788b5378a8ac9c33cc37ff6936c3b1ad97ec587dcb6463e53d502f8e",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_engine_pack.py",
+      "sourceSha256": "d22caadf6b9995f809411b58c3d43b79c5a2e83b20acf36dfb58c2ce04bd968d",
+      "exportSha256": "d22caadf6b9995f809411b58c3d43b79c5a2e83b20acf36dfb58c2ce04bd968d",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_images.py",
+      "sourceSha256": "18c39737790836826f2368dd9661d7916a02fa30baa94dae7cb42e3369f445ac",
+      "exportSha256": "18c39737790836826f2368dd9661d7916a02fa30baa94dae7cb42e3369f445ac",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_inputs.py",
+      "sourceSha256": "aa61cb6ecf007b0c722dd17e6a991dea3a904ac0c7bf46683e05e9f22b2c21cf",
+      "exportSha256": "aa61cb6ecf007b0c722dd17e6a991dea3a904ac0c7bf46683e05e9f22b2c21cf",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_mirror.py",
+      "sourceSha256": "4a80392a55b9f56473ff14c425b3ad56d14f5c5a8d87822010467a1f14ac9d0a",
+      "exportSha256": "4a80392a55b9f56473ff14c425b3ad56d14f5c5a8d87822010467a1f14ac9d0a",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_mirror_source.py",
+      "sourceSha256": "b0481fa42906ec6ce9590f539c7aea6ce5b3655c90dd688e15d7d3bcd7ae57bb",
+      "exportSha256": "b0481fa42906ec6ce9590f539c7aea6ce5b3655c90dd688e15d7d3bcd7ae57bb",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_platform.py",
+      "sourceSha256": "91b3197841e9e6c4f8a139d6b83f00e73324ffb51d4c6f16786c31133e5ff067",
+      "exportSha256": "91b3197841e9e6c4f8a139d6b83f00e73324ffb51d4c6f16786c31133e5ff067",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_projection.py",
+      "sourceSha256": "b7c5ce62c8056ccb7ad7cdee6595bd88abfad0c25fadcbe516289d19582fc0ab",
+      "exportSha256": "b7c5ce62c8056ccb7ad7cdee6595bd88abfad0c25fadcbe516289d19582fc0ab",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_projection_inputs.py",
+      "sourceSha256": "bcc7823d282278cb90cc4ae9be65f69c9627e7a6e3c283d8e66b5821affb45a3",
+      "exportSha256": "bcc7823d282278cb90cc4ae9be65f69c9627e7a6e3c283d8e66b5821affb45a3",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_redis_acl.py",
+      "sourceSha256": "87d7bc2cf39ce19762a519470144aed8271e3d511823ab64905d729d9ddf14c5",
+      "exportSha256": "87d7bc2cf39ce19762a519470144aed8271e3d511823ab64905d729d9ddf14c5",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_registry.py",
+      "sourceSha256": "2415c9b9aba5b4f75b02a85481315ea51c38b894ff624b49b346923e3ec46e40",
+      "exportSha256": "2415c9b9aba5b4f75b02a85481315ea51c38b894ff624b49b346923e3ec46e40",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_registry_storage.py",
+      "sourceSha256": "bc678670a2638da6f6f8509020a26d13993c93c94e7ce79cbbd6543da14544cb",
+      "exportSha256": "bc678670a2638da6f6f8509020a26d13993c93c94e7ce79cbbd6543da14544cb",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_service_health.py",
+      "sourceSha256": "2978ffe96bb555187cecf04b24bfabb3a0d6c23c5502cf251b105a1f69ba9938",
+      "exportSha256": "2978ffe96bb555187cecf04b24bfabb3a0d6c23c5502cf251b105a1f69ba9938",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_service_inputs.py",
+      "sourceSha256": "fe4bb67fb9ffc07d280875c8c493ce982cde8648c361fb30c8544795d87d3592",
+      "exportSha256": "fe4bb67fb9ffc07d280875c8c493ce982cde8648c361fb30c8544795d87d3592",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_service_installation.py",
+      "sourceSha256": "41841f20483af7282bb73b58d4c632041c153e116f0a99d78276ed4810912604",
+      "exportSha256": "41841f20483af7282bb73b58d4c632041c153e116f0a99d78276ed4810912604",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_service_runtime.py",
+      "sourceSha256": "2ae382b5e4ae586433fa5bb08eea3cbee7eef2114587fe2ac0c26f4074a49e2b",
+      "exportSha256": "2ae382b5e4ae586433fa5bb08eea3cbee7eef2114587fe2ac0c26f4074a49e2b",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_service_security.py",
+      "sourceSha256": "f67a4c61b5677eec01011a430a175ed17516a1f33e1673784daf4330d99ebe74",
+      "exportSha256": "f67a4c61b5677eec01011a430a175ed17516a1f33e1673784daf4330d99ebe74",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_services.py",
+      "sourceSha256": "2e0f13157255b8537ef9bba623f3f20d2128c356182ae8086c0ee08f64db2719",
+      "exportSha256": "2e0f13157255b8537ef9bba623f3f20d2128c356182ae8086c0ee08f64db2719",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_source.py",
+      "sourceSha256": "d87ffedd1fed64359af920d8012e2a79c394fae3dc09ed1231792de1f47f41b7",
+      "exportSha256": "d87ffedd1fed64359af920d8012e2a79c394fae3dc09ed1231792de1f47f41b7",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_stack.py",
+      "sourceSha256": "2e3c79d99f5a9ae8c69c84f7fe5ec2650b5c91e2c72c10f720557018b2419c6b",
+      "exportSha256": "2e3c79d99f5a9ae8c69c84f7fe5ec2650b5c91e2c72c10f720557018b2419c6b",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_storage.py",
+      "sourceSha256": "d0c7cb84f18e604635c9f0f0f7ce12d8d0bf247e9fa0a49a7e461a8165551159",
+      "exportSha256": "d0c7cb84f18e604635c9f0f0f7ce12d8d0bf247e9fa0a49a7e461a8165551159",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_storage_report.py",
+      "sourceSha256": "d174b52b5a9379e9c850834fec94e0173990a75e0a28dd91dd335a0af851c232",
+      "exportSha256": "d174b52b5a9379e9c850834fec94e0173990a75e0a28dd91dd335a0af851c232",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_tool_check.py",
+      "sourceSha256": "32240ca98b2872aa7ca55006dc2172fed33673f6aef7235364e0876cfe53843d",
+      "exportSha256": "32240ca98b2872aa7ca55006dc2172fed33673f6aef7235364e0876cfe53843d",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_tool_image.py",
+      "sourceSha256": "d265cbbb2082c74524bbca952f9c70034964f7510febe96bb1c558b32d0a4a03",
+      "exportSha256": "d265cbbb2082c74524bbca952f9c70034964f7510febe96bb1c558b32d0a4a03",
+      "transformations": []
+    },
+    {
+      "path": "scripts/owner_vault.py",
+      "sourceSha256": "e80fe11e10394247a3c3d659a51f311afcbdc3bcfa182341dd8109b065e6e022",
+      "exportSha256": "e80fe11e10394247a3c3d659a51f311afcbdc3bcfa182341dd8109b065e6e022",
+      "transformations": []
+    },
+    {
       "path": "scripts/platform_git_runner.py",
       "sourceSha256": "1c71bcea9256c3b26a5816f3e8ea5acff0e7b3d83064306ec4f10787397d56e2",
       "exportSha256": "1c71bcea9256c3b26a5816f3e8ea5acff0e7b3d83064306ec4f10787397d56e2",
@@ -2715,8 +3261,14 @@
     },
     {
       "path": "scripts/platform_source.py",
-      "sourceSha256": "75e2c70191163f723e537b15a024595156e8cd6991807385ecb07c83c02772d0",
-      "exportSha256": "75e2c70191163f723e537b15a024595156e8cd6991807385ecb07c83c02772d0",
+      "sourceSha256": "acfdb7e2e12a22b1778f7c61d9d3993a473ccb7521af19f50e255a01df75b3f1",
+      "exportSha256": "acfdb7e2e12a22b1778f7c61d9d3993a473ccb7521af19f50e255a01df75b3f1",
+      "transformations": []
+    },
+    {
+      "path": "scripts/prepare-vm.sh",
+      "sourceSha256": "ea61266726eed8f25f867c76cdf09ac26edf183a16988a4388684eaba3ca414a",
+      "exportSha256": "ea61266726eed8f25f867c76cdf09ac26edf183a16988a4388684eaba3ca414a",
       "transformations": []
     },
     {
@@ -2739,8 +3291,8 @@
     },
     {
       "path": "scripts/public-history-reviewed-fixtures.json",
-      "sourceSha256": "b313b819a7b3c25d0237191c3ac6a98d0cefaf2898b2806797fb8c93f63c0b76",
-      "exportSha256": "b313b819a7b3c25d0237191c3ac6a98d0cefaf2898b2806797fb8c93f63c0b76",
+      "sourceSha256": "46427836cc4676f0eb868d0704e4a515eb96d5be06910cfd34429978def9e4c7",
+      "exportSha256": "46427836cc4676f0eb868d0704e4a515eb96d5be06910cfd34429978def9e4c7",
       "transformations": []
     },
     {
@@ -2775,8 +3327,8 @@
     },
     {
       "path": "scripts/public-release-reviewed-fixtures.json",
-      "sourceSha256": "e7a6a4238fe1df64a73349d2771dbf44dacd7e8d730e821bfe6e135b6f2d492c",
-      "exportSha256": "e7a6a4238fe1df64a73349d2771dbf44dacd7e8d730e821bfe6e135b6f2d492c",
+      "sourceSha256": "935cc60ca144b67408edd6e134d896bc06fc3b497f71b710032be4eb7de2b6cd",
+      "exportSha256": "935cc60ca144b67408edd6e134d896bc06fc3b497f71b710032be4eb7de2b6cd",
       "transformations": []
     },
     {
@@ -2799,8 +3351,8 @@
     },
     {
       "path": "scripts/quota-helper.py",
-      "sourceSha256": "9d39b7ce5af3dc8c0c8fb72a28303ef49491c6ec1fb885719291f389ee71f496",
-      "exportSha256": "9d39b7ce5af3dc8c0c8fb72a28303ef49491c6ec1fb885719291f389ee71f496",
+      "sourceSha256": "531627a596f78d035cf9fb243f68f745bf6a47171d3fcd755574f3670d45b4be",
+      "exportSha256": "531627a596f78d035cf9fb243f68f745bf6a47171d3fcd755574f3670d45b4be",
       "transformations": []
     },
     {
@@ -2811,8 +3363,8 @@
     },
     {
       "path": "scripts/quota_runtime.py",
-      "sourceSha256": "f14b26e30ffc47aa0d7e3e75342a48ee6f0e60bf1e5bf05149e3e6cb055fc35e",
-      "exportSha256": "f14b26e30ffc47aa0d7e3e75342a48ee6f0e60bf1e5bf05149e3e6cb055fc35e",
+      "sourceSha256": "d029fc27d9de529e685255c8dc536e1883c5762e3744d1e0b98a1dcddcdc0f83",
+      "exportSha256": "d029fc27d9de529e685255c8dc536e1883c5762e3744d1e0b98a1dcddcdc0f83",
       "transformations": []
     },
     {
@@ -2823,14 +3375,14 @@
     },
     {
       "path": "scripts/recovery_chain.py",
-      "sourceSha256": "1ac3d84af97dd4bf55273cc66d805a3b92e178148e966920e90785dc697b99f9",
-      "exportSha256": "1ac3d84af97dd4bf55273cc66d805a3b92e178148e966920e90785dc697b99f9",
+      "sourceSha256": "13b7fcf04aab16881d77d534a6e713034bca50a078415dcb53c245f6bf891c78",
+      "exportSha256": "13b7fcf04aab16881d77d534a6e713034bca50a078415dcb53c245f6bf891c78",
       "transformations": []
     },
     {
       "path": "scripts/recovery_services.py",
-      "sourceSha256": "63fdecb76804d6cead4ea984190b22019b7947828ee1c90827de6c82676027db",
-      "exportSha256": "63fdecb76804d6cead4ea984190b22019b7947828ee1c90827de6c82676027db",
+      "sourceSha256": "9b2a04bbf1af7db24068731e364f7885fecc20dfc4c116a08ac9b70463d95044",
+      "exportSha256": "9b2a04bbf1af7db24068731e364f7885fecc20dfc4c116a08ac9b70463d95044",
       "transformations": []
     },
     {
@@ -2841,8 +3393,8 @@
     },
     {
       "path": "scripts/refresh-sources.py",
-      "sourceSha256": "c0a898a3f57f14d2dcfcaa67cdea01606355bf2854d4001b6ddd1a83a145031e",
-      "exportSha256": "c0a898a3f57f14d2dcfcaa67cdea01606355bf2854d4001b6ddd1a83a145031e",
+      "sourceSha256": "fab57f3430ae37efa07979518aabb67534ffdb89af244bf4acd5ed8d9e05f2c4",
+      "exportSha256": "fab57f3430ae37efa07979518aabb67534ffdb89af244bf4acd5ed8d9e05f2c4",
       "transformations": []
     },
     {
@@ -2853,20 +3405,20 @@
     },
     {
       "path": "scripts/release-manifest.py",
-      "sourceSha256": "467abb595919a855f7a76b129ebc4ab9a11a6abeb638817f5cdee69247f04c61",
-      "exportSha256": "467abb595919a855f7a76b129ebc4ab9a11a6abeb638817f5cdee69247f04c61",
+      "sourceSha256": "d964f5f225a9c2d0d352b41548b4f816989e3107d88a1b86629fd2f364fc41a2",
+      "exportSha256": "d964f5f225a9c2d0d352b41548b4f816989e3107d88a1b86629fd2f364fc41a2",
       "transformations": []
     },
     {
       "path": "scripts/resolve-images.py",
-      "sourceSha256": "72a86a777401277acb09389b36656c4a4325ce83a5f95298ebccb7c55955c705",
-      "exportSha256": "72a86a777401277acb09389b36656c4a4325ce83a5f95298ebccb7c55955c705",
+      "sourceSha256": "133c86716bf4acb8edff8ddad0fdd932009a407a276862d458ec0f654524c2bb",
+      "exportSha256": "133c86716bf4acb8edff8ddad0fdd932009a407a276862d458ec0f654524c2bb",
       "transformations": []
     },
     {
       "path": "scripts/runtime_layout.py",
-      "sourceSha256": "3d26b79d60113b6088402fa116734d6b543076c9a87f39b78db5c6af9e5d87b9",
-      "exportSha256": "3d26b79d60113b6088402fa116734d6b543076c9a87f39b78db5c6af9e5d87b9",
+      "sourceSha256": "5ab0e7298e464d9faf6fd8e9c9fcd1a6801ecd9abf97cbc1ba98935d6b266965",
+      "exportSha256": "5ab0e7298e464d9faf6fd8e9c9fcd1a6801ecd9abf97cbc1ba98935d6b266965",
       "transformations": []
     },
     {
@@ -2877,8 +3429,14 @@
     },
     {
       "path": "scripts/security-check.sh",
-      "sourceSha256": "7136699a0538a056cf00ab81d9a3a6bb2a3937585c83f42792f6d2ff85d978c5",
-      "exportSha256": "7136699a0538a056cf00ab81d9a3a6bb2a3937585c83f42792f6d2ff85d978c5",
+      "sourceSha256": "9244332c251c4c21fd9526861942b5d364f6f8db8a58ac9d8b82964d3ab9f52e",
+      "exportSha256": "9244332c251c4c21fd9526861942b5d364f6f8db8a58ac9d8b82964d3ab9f52e",
+      "transformations": []
+    },
+    {
+      "path": "scripts/setup-vm.sh",
+      "sourceSha256": "ecd72d83b64632cc033d6c074b9cbf0480553a110bdc17458a4f59213f8c346e",
+      "exportSha256": "ecd72d83b64632cc033d6c074b9cbf0480553a110bdc17458a4f59213f8c346e",
       "transformations": []
     },
     {
@@ -2901,8 +3459,8 @@
     },
     {
       "path": "scripts/storage-guard.sh",
-      "sourceSha256": "249fded89de4afcfce4e487978e76d40534a891e4582923c1946e4755aefff82",
-      "exportSha256": "249fded89de4afcfce4e487978e76d40534a891e4582923c1946e4755aefff82",
+      "sourceSha256": "68ca01706ebe386cd50acd972cfe9acd8bbd733b88d4346685764b91611e0262",
+      "exportSha256": "68ca01706ebe386cd50acd972cfe9acd8bbd733b88d4346685764b91611e0262",
       "transformations": []
     },
     {
@@ -2925,26 +3483,26 @@
     },
     {
       "path": "scripts/test-company-linux.sh",
-      "sourceSha256": "80b479fa63ab1fac0137e593364a95a8030844c4e4c4f4bb906ff4f883b8822e",
-      "exportSha256": "80b479fa63ab1fac0137e593364a95a8030844c4e4c4f4bb906ff4f883b8822e",
+      "sourceSha256": "06a4ba52400c1b9d066f93fc41afc3923f7f9d84cf5a797549fb524fd619d8ac",
+      "exportSha256": "06a4ba52400c1b9d066f93fc41afc3923f7f9d84cf5a797549fb524fd619d8ac",
       "transformations": []
     },
     {
       "path": "scripts/test-company-release.py",
-      "sourceSha256": "18337286c1dba4b72c9b20e759fdb63eb0acad65ce8ca67a7e8dad0af120044d",
-      "exportSha256": "18337286c1dba4b72c9b20e759fdb63eb0acad65ce8ca67a7e8dad0af120044d",
+      "sourceSha256": "e93835554ee2557179b3977f6cb9b4007faefcabb88347e7348660be12d1fd4f",
+      "exportSha256": "e93835554ee2557179b3977f6cb9b4007faefcabb88347e7348660be12d1fd4f",
       "transformations": []
     },
     {
       "path": "scripts/test-company-source.py",
-      "sourceSha256": "af27839a1d25fb06794c8fe9deeb07ae90362b4de25f2beb84e73249acdee124",
-      "exportSha256": "af27839a1d25fb06794c8fe9deeb07ae90362b4de25f2beb84e73249acdee124",
+      "sourceSha256": "b3e8653eb22429e4d7d014e34a2d65e889865cd2fd7805f58c81c0d15402281b",
+      "exportSha256": "b3e8653eb22429e4d7d014e34a2d65e889865cd2fd7805f58c81c0d15402281b",
       "transformations": []
     },
     {
       "path": "scripts/test-deployment.py",
-      "sourceSha256": "809de07f430b6100f8e174d5a12f7b7fc30b695bbdd9e85be629e50866c5cc04",
-      "exportSha256": "809de07f430b6100f8e174d5a12f7b7fc30b695bbdd9e85be629e50866c5cc04",
+      "sourceSha256": "6daa319b866ddaf49ac261d7355291d55af0512c6bd2b3d75847836fa4be7d57",
+      "exportSha256": "6daa319b866ddaf49ac261d7355291d55af0512c6bd2b3d75847836fa4be7d57",
       "transformations": []
     },
     {
@@ -2963,8 +3521,8 @@
     },
     {
       "path": "scripts/test-host-network.py",
-      "sourceSha256": "2b308352b20216c8b1c0092c0b44116f220d07f6ca64c4d78aa4cbbe6c73ebd4",
-      "exportSha256": "2b308352b20216c8b1c0092c0b44116f220d07f6ca64c4d78aa4cbbe6c73ebd4",
+      "sourceSha256": "663bf28202e08334b9a6a18cf31e69f8e1bbf73d2639853e41ad4827f9db441a",
+      "exportSha256": "663bf28202e08334b9a6a18cf31e69f8e1bbf73d2639853e41ad4827f9db441a",
       "transformations": []
     },
     {
@@ -3011,8 +3569,8 @@
     },
     {
       "path": "scripts/test-install-runtime-gate.py",
-      "sourceSha256": "042e88419de2dc1beba4ffc32834a6dc3b6267dc9e0540b3ec64d0882f28184f",
-      "exportSha256": "042e88419de2dc1beba4ffc32834a6dc3b6267dc9e0540b3ec64d0882f28184f",
+      "sourceSha256": "75bc83a69e260f331c99ac3087fe1237b8060482824a5f5c8a017b74de4bfa09",
+      "exportSha256": "75bc83a69e260f331c99ac3087fe1237b8060482824a5f5c8a017b74de4bfa09",
       "transformations": []
     },
     {
@@ -3029,20 +3587,20 @@
     },
     {
       "path": "scripts/test-installation-status.py",
-      "sourceSha256": "ae0e50b48b463cb989ad5b4c118eaea2daaa04bea29efc6e62747a4933a0f56f",
-      "exportSha256": "ae0e50b48b463cb989ad5b4c118eaea2daaa04bea29efc6e62747a4933a0f56f",
+      "sourceSha256": "77aa5e779d02f297796b858e58ecf28ca7a5ecb12d6b11959528b17690b4c819",
+      "exportSha256": "77aa5e779d02f297796b858e58ecf28ca7a5ecb12d6b11959528b17690b4c819",
       "transformations": []
     },
     {
       "path": "scripts/test-installation-wiring.py",
-      "sourceSha256": "6bbe9ee53a1392e67b8716165c799b04e9ce53d674d1efdcef865b03dff89460",
-      "exportSha256": "6bbe9ee53a1392e67b8716165c799b04e9ce53d674d1efdcef865b03dff89460",
+      "sourceSha256": "f9b2a1a997eaac23fcd3c0232b8c7b1fccfee305ab8a33b8989740d2d165ff2f",
+      "exportSha256": "f9b2a1a997eaac23fcd3c0232b8c7b1fccfee305ab8a33b8989740d2d165ff2f",
       "transformations": []
     },
     {
       "path": "scripts/test-installer-parent.py",
-      "sourceSha256": "7a4cca80c1d0d584d17e3e156d4bcfd496b49d1640011532c7c0156dd662f7a3",
-      "exportSha256": "7a4cca80c1d0d584d17e3e156d4bcfd496b49d1640011532c7c0156dd662f7a3",
+      "sourceSha256": "b1e011a193f82bbb92c48ec8ffefc59471b9dd911edb7ebf51c717c52ba5652b",
+      "exportSha256": "b1e011a193f82bbb92c48ec8ffefc59471b9dd911edb7ebf51c717c52ba5652b",
       "transformations": []
     },
     {
@@ -3053,14 +3611,14 @@
     },
     {
       "path": "scripts/test-maintenance-broker-security.mjs",
-      "sourceSha256": "4489cff9534e7ae560b76abacf7c37f40fc86bf6189d4f68257d4205dd82171f",
-      "exportSha256": "4489cff9534e7ae560b76abacf7c37f40fc86bf6189d4f68257d4205dd82171f",
+      "sourceSha256": "aaf32bed2b083f5ac9179958323b74a6eeacd9544059da6fc4c6742f8616c802",
+      "exportSha256": "aaf32bed2b083f5ac9179958323b74a6eeacd9544059da6fc4c6742f8616c802",
       "transformations": []
     },
     {
       "path": "scripts/test-maintenance-broker-security.py",
-      "sourceSha256": "ea8ba315b61b7b884c06833c187b4081ac67f5d13d750efbbc99d11d959067ad",
-      "exportSha256": "ea8ba315b61b7b884c06833c187b4081ac67f5d13d750efbbc99d11d959067ad",
+      "sourceSha256": "4d9b5ad0273809abc63660cae045ff2ecd94cee9705f3f853479f6bb4a524d35",
+      "exportSha256": "4d9b5ad0273809abc63660cae045ff2ecd94cee9705f3f853479f6bb4a524d35",
       "transformations": []
     },
     {
@@ -3100,6 +3658,12 @@
       "transformations": []
     },
     {
+      "path": "scripts/test-owner-storage-report.py",
+      "sourceSha256": "009492e24b1d1ad9c1a0e93e480985e24fe0a8834b513c59cfbe3fdaf0f5d713",
+      "exportSha256": "009492e24b1d1ad9c1a0e93e480985e24fe0a8834b513c59cfbe3fdaf0f5d713",
+      "transformations": []
+    },
+    {
       "path": "scripts/test-pki.py",
       "sourceSha256": "d85a8cf58680098a4c1989f9d01680e5c92f8a2d0a6fc07ba81fc914fc703de9",
       "exportSha256": "d85a8cf58680098a4c1989f9d01680e5c92f8a2d0a6fc07ba81fc914fc703de9",
@@ -3107,8 +3671,8 @@
     },
     {
       "path": "scripts/test-platform-runtime.mjs",
-      "sourceSha256": "a4e2a13cde2353aaea2e7025ca6bcaed52eba99e6e3a3859e845aa875a2e7f7e",
-      "exportSha256": "a4e2a13cde2353aaea2e7025ca6bcaed52eba99e6e3a3859e845aa875a2e7f7e",
+      "sourceSha256": "529b96a5cc26636e597c68ba7072695cd5db38cc63985ab0738dba7409477fd1",
+      "exportSha256": "529b96a5cc26636e597c68ba7072695cd5db38cc63985ab0738dba7409477fd1",
       "transformations": []
     },
     {
@@ -3143,14 +3707,20 @@
     },
     {
       "path": "scripts/test-quota-startup.py",
-      "sourceSha256": "46527be7401eb28d6cb46834ab3734b50d9ec70541b0fc004dff858ccf4095ce",
-      "exportSha256": "46527be7401eb28d6cb46834ab3734b50d9ec70541b0fc004dff858ccf4095ce",
+      "sourceSha256": "9424f9af209dba687ad3f18476fa62d0cc462c89f2883d1973169732e0e2e0ce",
+      "exportSha256": "9424f9af209dba687ad3f18476fa62d0cc462c89f2883d1973169732e0e2e0ce",
+      "transformations": []
+    },
+    {
+      "path": "scripts/test-recovery-archive.py",
+      "sourceSha256": "441beec44da2a7401826b90e11ba3ec3e9d4c71d5eb102fb730d73b87bdf1c51",
+      "exportSha256": "441beec44da2a7401826b90e11ba3ec3e9d4c71d5eb102fb730d73b87bdf1c51",
       "transformations": []
     },
     {
       "path": "scripts/test-recovery-catalog.py",
-      "sourceSha256": "628739cfb4fe67bfceb5e0b4a714b8561b7cc6afac20a95c4a54fb07f8d222a5",
-      "exportSha256": "628739cfb4fe67bfceb5e0b4a714b8561b7cc6afac20a95c4a54fb07f8d222a5",
+      "sourceSha256": "6a7f2ccd0d65ec1d93fe48bb5253f146c7e845f61b07cf4a036746913890bb3e",
+      "exportSha256": "6a7f2ccd0d65ec1d93fe48bb5253f146c7e845f61b07cf4a036746913890bb3e",
       "transformations": []
     },
     {
@@ -3167,8 +3737,8 @@
     },
     {
       "path": "scripts/test-recovery-services.py",
-      "sourceSha256": "06d0229f1d84f6c2113589458f65d3cf685108174413ef43581ae83ef27d80a7",
-      "exportSha256": "06d0229f1d84f6c2113589458f65d3cf685108174413ef43581ae83ef27d80a7",
+      "sourceSha256": "8a9e65b5f5f4a1d2054b81d8ccd83ceea4687d5ecbdbf176146afd000fe5cd03",
+      "exportSha256": "8a9e65b5f5f4a1d2054b81d8ccd83ceea4687d5ecbdbf176146afd000fe5cd03",
       "transformations": []
     },
     {
@@ -3221,8 +3791,8 @@
     },
     {
       "path": "scripts/test-services.py",
-      "sourceSha256": "7ae18faae5517903aa3629fd281f90dcc893eb7cb6c53adae4f6503ac82eec73",
-      "exportSha256": "7ae18faae5517903aa3629fd281f90dcc893eb7cb6c53adae4f6503ac82eec73",
+      "sourceSha256": "25e2344bd473abdd6ecae8748e175fdcc0557efbb00249d6a2214f4360786db9",
+      "exportSha256": "25e2344bd473abdd6ecae8748e175fdcc0557efbb00249d6a2214f4360786db9",
       "transformations": []
     },
     {
@@ -3256,9 +3826,15 @@
       "transformations": []
     },
     {
+      "path": "scripts/verify-bootstrap.sh",
+      "sourceSha256": "5695bfa177bfe6e667472b2452a786ae9a82717e72474cb92366d6cd66afee70",
+      "exportSha256": "5695bfa177bfe6e667472b2452a786ae9a82717e72474cb92366d6cd66afee70",
+      "transformations": []
+    },
+    {
       "path": "scripts/verify-release.py",
-      "sourceSha256": "c23d63100cb86e32c8c456aa14eb5cd771c4679a5fc6df499740182d686e164c",
-      "exportSha256": "c23d63100cb86e32c8c456aa14eb5cd771c4679a5fc6df499740182d686e164c",
+      "sourceSha256": "e44a4e07bfa71754f5de3b2d774eae6989d136f2e894ee65078012d5f29ab2b5",
+      "exportSha256": "e44a4e07bfa71754f5de3b2d774eae6989d136f2e894ee65078012d5f29ab2b5",
       "transformations": []
     },
     {
@@ -3491,14 +4067,14 @@
     },
     {
       "path": "services/runtime/go.mod",
-      "sourceSha256": "d37f2a4cd290928b40b6ca289906863100d22040aea15a8509450deff38cf2ff",
-      "exportSha256": "d37f2a4cd290928b40b6ca289906863100d22040aea15a8509450deff38cf2ff",
+      "sourceSha256": "69dfafb997ee9cd6c0fbd7dda0acf1377b02e331a53d56ed7df95633dddc2c87",
+      "exportSha256": "69dfafb997ee9cd6c0fbd7dda0acf1377b02e331a53d56ed7df95633dddc2c87",
       "transformations": []
     },
     {
       "path": "services/runtime/go.sum",
-      "sourceSha256": "bc4772bf7f82edbb4d0c1abd386b46f88fbda9373894cb62761448c4301248c4",
-      "exportSha256": "bc4772bf7f82edbb4d0c1abd386b46f88fbda9373894cb62761448c4301248c4",
+      "sourceSha256": "c20f4e69201d5544891842226bb8b06f77cd64ad11cb22c378bfe83a734a3927",
+      "exportSha256": "c20f4e69201d5544891842226bb8b06f77cd64ad11cb22c378bfe83a734a3927",
       "transformations": []
     },
     {
@@ -3646,9 +4222,21 @@
       "transformations": []
     },
     {
+      "path": "services/runtime/redis_acl_test.go",
+      "sourceSha256": "aae096108ff45f8caccddee018aaea47749d48c591022d8183b192bb068c7419",
+      "exportSha256": "aae096108ff45f8caccddee018aaea47749d48c591022d8183b192bb068c7419",
+      "transformations": []
+    },
+    {
+      "path": "services/runtime/redis_policy_test.go",
+      "sourceSha256": "88897e0375f4553e6b107b056443dfd17d6fc2924f0e1f4ded9ae700d1ad063f",
+      "exportSha256": "88897e0375f4553e6b107b056443dfd17d6fc2924f0e1f4ded9ae700d1ad063f",
+      "transformations": []
+    },
+    {
       "path": "services/runtime/resources.go",
-      "sourceSha256": "1bc196ea51c8779a3205f9c519740554f30abfa1968e242b93d1ee243c11ec2a",
-      "exportSha256": "1bc196ea51c8779a3205f9c519740554f30abfa1968e242b93d1ee243c11ec2a",
+      "sourceSha256": "3a7b3e7a8e10eb5826c6980d1fe317851d5cb91d3c8009bb3902423cdb589ef0",
+      "exportSha256": "3a7b3e7a8e10eb5826c6980d1fe317851d5cb91d3c8009bb3902423cdb589ef0",
       "transformations": []
     },
     {
@@ -3785,14 +4373,14 @@
     },
     {
       "path": "services/runtime/source_scanner_coverage_test.go",
-      "sourceSha256": "03617bd41919aa3780358203919ce9299344d182dc2aa719cfe82618f4a7954c",
-      "exportSha256": "03617bd41919aa3780358203919ce9299344d182dc2aa719cfe82618f4a7954c",
+      "sourceSha256": "eb9c2e6cf2eabd2f96aa39a33e963957c1320671e991cee3907197a18feb4545",
+      "exportSha256": "eb9c2e6cf2eabd2f96aa39a33e963957c1320671e991cee3907197a18feb4545",
       "transformations": []
     },
     {
       "path": "services/runtime/source_scanner_test.go",
-      "sourceSha256": "ff5f8bc2a0da3f7149959df663a4310ce92e55735ae58c12eed255906295c183",
-      "exportSha256": "ff5f8bc2a0da3f7149959df663a4310ce92e55735ae58c12eed255906295c183",
+      "sourceSha256": "a57118162fe306b44731b46c308aa74ca261a6f3b2cbfe162a19adf18d50b414",
+      "exportSha256": "a57118162fe306b44731b46c308aa74ca261a6f3b2cbfe162a19adf18d50b414",
       "transformations": []
     },
     {
@@ -3875,14 +4463,14 @@
     },
     {
       "path": "templates/dms/package-lock.json",
-      "sourceSha256": "22ff55bb47da40b379c90c595b8c57216a396fa548043658dc50869a80f203e5",
-      "exportSha256": "22ff55bb47da40b379c90c595b8c57216a396fa548043658dc50869a80f203e5",
+      "sourceSha256": "1cf39937000c1bf2566b69749ad0c233391f0d1c920bc6c642b6b132fb54e084",
+      "exportSha256": "1cf39937000c1bf2566b69749ad0c233391f0d1c920bc6c642b6b132fb54e084",
       "transformations": []
     },
     {
       "path": "templates/dms/package.json",
-      "sourceSha256": "9de12ec3a564b113cc161d58844f6581aac68164c7de233ff51f37f5252b5261",
-      "exportSha256": "9de12ec3a564b113cc161d58844f6581aac68164c7de233ff51f37f5252b5261",
+      "sourceSha256": "3eff13ae606d0254c2b0fc9707bd9154eb1d341af94437cc3a102563e103aead",
+      "exportSha256": "3eff13ae606d0254c2b0fc9707bd9154eb1d341af94437cc3a102563e103aead",
       "transformations": []
     },
     {
@@ -4031,8 +4619,8 @@
     },
     {
       "path": "tests/fixture_company_private_elf.py",
-      "sourceSha256": "070da5a81731a41f5d67429085b5e90d06f3cafeeeffc7956edf63c8beb55a60",
-      "exportSha256": "070da5a81731a41f5d67429085b5e90d06f3cafeeeffc7956edf63c8beb55a60",
+      "sourceSha256": "65d74409d3c5cab53043dd080f6b89f071877061e6a7186d612b522ff7211f9c",
+      "exportSha256": "65d74409d3c5cab53043dd080f6b89f071877061e6a7186d612b522ff7211f9c",
       "transformations": []
     },
     {
@@ -4057,6 +4645,12 @@
       "path": "tests/fixtures/company_guided_placement_before_completion_recheck.source.txt",
       "sourceSha256": "4291041f5f7242b7a5ccc246a578a3bbcc97e5ced75eeb07cd4121fe4f9c4b9f",
       "exportSha256": "4291041f5f7242b7a5ccc246a578a3bbcc97e5ced75eeb07cd4121fe4f9c4b9f",
+      "transformations": []
+    },
+    {
+      "path": "tests/fixtures/company_public_compose_model.json",
+      "sourceSha256": "de968bc3457a4c787566c606fea3722958c1d2ebd59772f4ea162afab646f710",
+      "exportSha256": "de968bc3457a4c787566c606fea3722958c1d2ebd59772f4ea162afab646f710",
       "transformations": []
     },
     {
@@ -4133,8 +4727,8 @@
     },
     {
       "path": "tests/infrastructure_component_fixture.py",
-      "sourceSha256": "7f0c602495c4a6e777d74c221f8648393e846bd921781dd070564ea7b339a1ae",
-      "exportSha256": "7f0c602495c4a6e777d74c221f8648393e846bd921781dd070564ea7b339a1ae",
+      "sourceSha256": "662236a76cf3dca6b6bd26ea795abf4f6474702dec9d925801bf66311a049282",
+      "exportSha256": "662236a76cf3dca6b6bd26ea795abf4f6474702dec9d925801bf66311a049282",
       "transformations": []
     },
     {
@@ -4144,9 +4738,99 @@
       "transformations": []
     },
     {
+      "path": "tests/test_boot_binding_refresh.py",
+      "sourceSha256": "fc4eacb774ab8d540fbc88e570ab90436ccddf50cd51d82c92ccf25fc033dee5",
+      "exportSha256": "fc4eacb774ab8d540fbc88e570ab90436ccddf50cd51d82c92ccf25fc033dee5",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_boot_binding_refresh_native.py",
+      "sourceSha256": "46a73756fa26d061306cd08a69b04858185dfd55779a2565d2710df0536b2a29",
+      "exportSha256": "46a73756fa26d061306cd08a69b04858185dfd55779a2565d2710df0536b2a29",
+      "transformations": []
+    },
+    {
       "path": "tests/test_bootstrap_render_hooks.py",
-      "sourceSha256": "6dfd26364a3fbd05c70b7d608afcba09f212ef5ef7bcf236a5fab7fdff88aa58",
-      "exportSha256": "6dfd26364a3fbd05c70b7d608afcba09f212ef5ef7bcf236a5fab7fdff88aa58",
+      "sourceSha256": "b8054b50994ae48de5dfc256f831d288d2ef9dda50d6ba9abe124b4030ec82c9",
+      "exportSha256": "b8054b50994ae48de5dfc256f831d288d2ef9dda50d6ba9abe124b4030ec82c9",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_bootstrap_systemd_preservation.py",
+      "sourceSha256": "cbc483b3f64c092e486ef48c9a4f5787a7934f98b6c88323ee38847f237ade5e",
+      "exportSha256": "cbc483b3f64c092e486ef48c9a4f5787a7934f98b6c88323ee38847f237ade5e",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_authority.py",
+      "sourceSha256": "9d1f59ec1785b106ccb3372c91a84dae030a925e170b1d5a9c0a264a89962fa1",
+      "exportSha256": "9d1f59ec1785b106ccb3372c91a84dae030a925e170b1d5a9c0a264a89962fa1",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_certificates_native.py",
+      "sourceSha256": "c7049ec2afd5441423de695121a177b4a7287d12e0a940bc8ff7fe5ac244c2d5",
+      "exportSha256": "c7049ec2afd5441423de695121a177b4a7287d12e0a940bc8ff7fe5ac244c2d5",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_commands.py",
+      "sourceSha256": "9310c5519e8e750641334224f40775828bcd14ac987295b2cc70cf251202c1e4",
+      "exportSha256": "9310c5519e8e750641334224f40775828bcd14ac987295b2cc70cf251202c1e4",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_io.py",
+      "sourceSha256": "9bb6adf6929228ebd35de7190d41c97042821829566b2821398466d7648ab93e",
+      "exportSha256": "9bb6adf6929228ebd35de7190d41c97042821829566b2821398466d7648ab93e",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_lifecycle.py",
+      "sourceSha256": "1f3acffced53cc17ee95059a87f1fb82479f9e8b679bce2e68704f04de55402e",
+      "exportSha256": "1f3acffced53cc17ee95059a87f1fb82479f9e8b679bce2e68704f04de55402e",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_profile.py",
+      "sourceSha256": "8df6be2de75898cd0907fa4cdf21f399ac4856eb902a98194d8c2c611b3e9555",
+      "exportSha256": "8df6be2de75898cd0907fa4cdf21f399ac4856eb902a98194d8c2c611b3e9555",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_render.py",
+      "sourceSha256": "d63fdb39c289b0782f144e4c5874f798dc705b7a944029cfc5c602ea597ac59f",
+      "exportSha256": "d63fdb39c289b0782f144e4c5874f798dc705b7a944029cfc5c602ea597ac59f",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_renewal.py",
+      "sourceSha256": "f8d6b2e65776f2c8b4132484985d13c310f0e33f1a98503bca0aa9d0bb3b06e2",
+      "exportSha256": "f8d6b2e65776f2c8b4132484985d13c310f0e33f1a98503bca0aa9d0bb3b06e2",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_renewal_native.py",
+      "sourceSha256": "63b376559beabd1b3e8e284e53d44ba44713636530cc84c5c4510593dd37fb61",
+      "exportSha256": "63b376559beabd1b3e8e284e53d44ba44713636530cc84c5c4510593dd37fb61",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_storage.py",
+      "sourceSha256": "f8c2c486f52fe37d8facbb3c5a74ff3beb2a0e8e47a5486702f9338adc0b88b1",
+      "exportSha256": "f8c2c486f52fe37d8facbb3c5a74ff3beb2a0e8e47a5486702f9338adc0b88b1",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_storage_native.py",
+      "sourceSha256": "d6af182dc5cbce2ea0ed5c9dd00e81b549439f52b115e3b385d438afd7fcfd74",
+      "exportSha256": "d6af182dc5cbce2ea0ed5c9dd00e81b549439f52b115e3b385d438afd7fcfd74",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_acme_tools.py",
+      "sourceSha256": "df0f21c979019e8f8a5b08d1027f031f072126188b848b55c04b4363e25e64d5",
+      "exportSha256": "df0f21c979019e8f8a5b08d1027f031f072126188b848b55c04b4363e25e64d5",
       "transformations": []
     },
     {
@@ -4171,6 +4855,30 @@
       "path": "tests/test_company_binary_capture.py",
       "sourceSha256": "d74bf813d18cf0c322bff70ca912d59b6a78bae1f8a1726b5f3199240c144176",
       "exportSha256": "d74bf813d18cf0c322bff70ca912d59b6a78bae1f8a1726b5f3199240c144176",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_boot_entry_native.py",
+      "sourceSha256": "9586392aa9442898fb41a185c3fad996b3a05657890c5b09dffe4aad0f061aa0",
+      "exportSha256": "9586392aa9442898fb41a185c3fad996b3a05657890c5b09dffe4aad0f061aa0",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_boot_package.py",
+      "sourceSha256": "49d2fbf2749bbf4a4ce1ab4ec8569e16e14891064d6b0cc74c617725ca0bcbb7",
+      "exportSha256": "49d2fbf2749bbf4a4ce1ab4ec8569e16e14891064d6b0cc74c617725ca0bcbb7",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_boot_runtime.py",
+      "sourceSha256": "cc693b80444bc2a00f4e405d10e8126b17ff07280353b285a99091eebefaa7bd",
+      "exportSha256": "cc693b80444bc2a00f4e405d10e8126b17ff07280353b285a99091eebefaa7bd",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_boot_units_native.py",
+      "sourceSha256": "b6fd8465c5ebd8dd13ad83f323ff46ea98253a5c8ac201fa31a99a78f9d100bf",
+      "exportSha256": "b6fd8465c5ebd8dd13ad83f323ff46ea98253a5c8ac201fa31a99a78f9d100bf",
       "transformations": []
     },
     {
@@ -4235,8 +4943,8 @@
     },
     {
       "path": "tests/test_company_configuration.py",
-      "sourceSha256": "5895af5bf06b33db25584a8cad0464e13f9d162a79a09fc0c68bdaadf654e800",
-      "exportSha256": "5895af5bf06b33db25584a8cad0464e13f9d162a79a09fc0c68bdaadf654e800",
+      "sourceSha256": "bbdc7b2c5515664c4672dc4d111e7e90eff64815abd289511f551ceb217586c4",
+      "exportSha256": "bbdc7b2c5515664c4672dc4d111e7e90eff64815abd289511f551ceb217586c4",
       "transformations": []
     },
     {
@@ -4252,39 +4960,45 @@
       "transformations": []
     },
     {
+      "path": "tests/test_company_delivery_compression.py",
+      "sourceSha256": "b7c8099633c83291274cf4d6eeba34588e30c88a9ac09e13fca6afb687e84cc8",
+      "exportSha256": "b7c8099633c83291274cf4d6eeba34588e30c88a9ac09e13fca6afb687e84cc8",
+      "transformations": []
+    },
+    {
       "path": "tests/test_company_engine_elf.py",
-      "sourceSha256": "c5123045a209d10490c9b1625d176503a4aa9cb38c9c36e63461152bcefdeaf4",
-      "exportSha256": "c5123045a209d10490c9b1625d176503a4aa9cb38c9c36e63461152bcefdeaf4",
+      "sourceSha256": "ca22a9834b654b80b51f7bffe79f019be0ea9660c9f232388da27ba78ad3ff97",
+      "exportSha256": "ca22a9834b654b80b51f7bffe79f019be0ea9660c9f232388da27ba78ad3ff97",
       "transformations": []
     },
     {
       "path": "tests/test_company_engine_handoff.py",
-      "sourceSha256": "b4408e9d4fd88af3e98e7046bae3c6d9013ef5479098a81b6208451ce90b70d3",
-      "exportSha256": "b4408e9d4fd88af3e98e7046bae3c6d9013ef5479098a81b6208451ce90b70d3",
+      "sourceSha256": "03b89f5f541364f96d2342ccc518baa71fc89e351576ba4c17007d1d904b9946",
+      "exportSha256": "03b89f5f541364f96d2342ccc518baa71fc89e351576ba4c17007d1d904b9946",
       "transformations": []
     },
     {
       "path": "tests/test_company_engine_native.py",
-      "sourceSha256": "1b8f6835ccb6c83403f78bb319a628d6652ded7a67dc99cd9edd89ddad3524cb",
-      "exportSha256": "1b8f6835ccb6c83403f78bb319a628d6652ded7a67dc99cd9edd89ddad3524cb",
+      "sourceSha256": "e3a7aee4a63b9d99657f19a2de2c10d20538c17636b9bf2da13a637b9e8431aa",
+      "exportSha256": "e3a7aee4a63b9d99657f19a2de2c10d20538c17636b9bf2da13a637b9e8431aa",
       "transformations": []
     },
     {
       "path": "tests/test_company_engine_phase_native.py",
-      "sourceSha256": "5bbef91d1ddd661063de948ebf0345a90b46a311b1a780ab28bcdc3906a8a97f",
-      "exportSha256": "5bbef91d1ddd661063de948ebf0345a90b46a311b1a780ab28bcdc3906a8a97f",
+      "sourceSha256": "35552600b59ae91273b85f5fa630e852a7027b9758c93c2b3b67fe72ae794bd2",
+      "exportSha256": "35552600b59ae91273b85f5fa630e852a7027b9758c93c2b3b67fe72ae794bd2",
       "transformations": []
     },
     {
       "path": "tests/test_company_fixed_execute_child.py",
-      "sourceSha256": "e5c5990f8312a3109aa957e8b35892805d44f5c90017ae462603a2b69c1362ce",
-      "exportSha256": "e5c5990f8312a3109aa957e8b35892805d44f5c90017ae462603a2b69c1362ce",
+      "sourceSha256": "86811223e69194bcda5bc635a03e75f6976e64512537174a405cba40cab0f884",
+      "exportSha256": "86811223e69194bcda5bc635a03e75f6976e64512537174a405cba40cab0f884",
       "transformations": []
     },
     {
       "path": "tests/test_company_foundation.py",
-      "sourceSha256": "f8b91f4ea403d7fc7fa3f5b5ee63e549ba416af94d13228c0ff8f2041aec4d24",
-      "exportSha256": "f8b91f4ea403d7fc7fa3f5b5ee63e549ba416af94d13228c0ff8f2041aec4d24",
+      "sourceSha256": "1a719ee478a0de8bd7a66b154b07ee5b7656b0f1c688dc50600ddfb3dc0d332e",
+      "exportSha256": "1a719ee478a0de8bd7a66b154b07ee5b7656b0f1c688dc50600ddfb3dc0d332e",
       "transformations": []
     },
     {
@@ -4295,14 +5009,14 @@
     },
     {
       "path": "tests/test_company_foundation_handoff.py",
-      "sourceSha256": "08f1278d6c9775be649965daf4baaf8a1b24d275e5cd5b43fadcad5700c5c0fd",
-      "exportSha256": "08f1278d6c9775be649965daf4baaf8a1b24d275e5cd5b43fadcad5700c5c0fd",
+      "sourceSha256": "2ec140531ee643eadca0ce01854bfdf8e3f915ade6837e8ec43d1988f74581d4",
+      "exportSha256": "2ec140531ee643eadca0ce01854bfdf8e3f915ade6837e8ec43d1988f74581d4",
       "transformations": []
     },
     {
       "path": "tests/test_company_foundation_packages.py",
-      "sourceSha256": "55afb6f704420a2d9996ea83aef65a4918e4080b2b8ad009db03de40b11c353b",
-      "exportSha256": "55afb6f704420a2d9996ea83aef65a4918e4080b2b8ad009db03de40b11c353b",
+      "sourceSha256": "d9289377ed8d2b394c059dcbb003c6753c7ea7d22bcd3c5a8cc17704acda0f91",
+      "exportSha256": "d9289377ed8d2b394c059dcbb003c6753c7ea7d22bcd3c5a8cc17704acda0f91",
       "transformations": []
     },
     {
@@ -4325,8 +5039,8 @@
     },
     {
       "path": "tests/test_company_full_entry.py",
-      "sourceSha256": "497063e51007bba56ac57c9f0263bec6dbd987a90b90a028ecd0614628f5e007",
-      "exportSha256": "497063e51007bba56ac57c9f0263bec6dbd987a90b90a028ecd0614628f5e007",
+      "sourceSha256": "33f8c1c683c62795540c978b56dc5e950a4c9a237d43643d4b4e662bbdd9a365",
+      "exportSha256": "33f8c1c683c62795540c978b56dc5e950a4c9a237d43643d4b4e662bbdd9a365",
       "transformations": []
     },
     {
@@ -4343,14 +5057,14 @@
     },
     {
       "path": "tests/test_company_full_package_loader.py",
-      "sourceSha256": "73661884f54a14b159034d0095d4654b77ba07a0e021f18842e151e0fdda344e",
-      "exportSha256": "73661884f54a14b159034d0095d4654b77ba07a0e021f18842e151e0fdda344e",
+      "sourceSha256": "04a484d48c9ffa608f97f9d79f93a575b12fd8b99267a3a92ce5b615d97f03bc",
+      "exportSha256": "04a484d48c9ffa608f97f9d79f93a575b12fd8b99267a3a92ce5b615d97f03bc",
       "transformations": []
     },
     {
       "path": "tests/test_company_full_plan.py",
-      "sourceSha256": "1822f986c4bdc83b535c893b03ebc6442a81bfa5302a59643c3525e904e4626d",
-      "exportSha256": "1822f986c4bdc83b535c893b03ebc6442a81bfa5302a59643c3525e904e4626d",
+      "sourceSha256": "91912dc37938daaf04866f93e25459b9794cfc047809be4be0098ebcf8cef39f",
+      "exportSha256": "91912dc37938daaf04866f93e25459b9794cfc047809be4be0098ebcf8cef39f",
       "transformations": []
     },
     {
@@ -4361,8 +5075,8 @@
     },
     {
       "path": "tests/test_company_guided_entry_native.py",
-      "sourceSha256": "a4f31a4e74806cfedf0c621bb7636a6ce1e10899ddb2f9644bf3ba2ea92a200a",
-      "exportSha256": "a4f31a4e74806cfedf0c621bb7636a6ce1e10899ddb2f9644bf3ba2ea92a200a",
+      "sourceSha256": "dce93d59883a00b0b116f4d2da6c0a95424a8ed24b932211b3ac0a8d34401142",
+      "exportSha256": "dce93d59883a00b0b116f4d2da6c0a95424a8ed24b932211b3ac0a8d34401142",
       "transformations": []
     },
     {
@@ -4379,8 +5093,8 @@
     },
     {
       "path": "tests/test_company_guided_placement.py",
-      "sourceSha256": "189203d063fda505d2e83e786bdb785bec6db5c6e332bb7ad0136cef9ba7f1b9",
-      "exportSha256": "189203d063fda505d2e83e786bdb785bec6db5c6e332bb7ad0136cef9ba7f1b9",
+      "sourceSha256": "f72d209dc041910cc169a18bdd8d359314874f1eac84a31f9ded28f0004a8d8d",
+      "exportSha256": "f72d209dc041910cc169a18bdd8d359314874f1eac84a31f9ded28f0004a8d8d",
       "transformations": []
     },
     {
@@ -4393,6 +5107,12 @@
       "path": "tests/test_company_guided_preparation_handoff_native.py",
       "sourceSha256": "cb8e619a1ac28aebd7a991dd17bb29b9249d9c0621303e7ed275e077041f5001",
       "exportSha256": "cb8e619a1ac28aebd7a991dd17bb29b9249d9c0621303e7ed275e077041f5001",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_guided_prerequisites.py",
+      "sourceSha256": "3edc521eeb45120db2cf70d4d796ac7f0c56e853b44a9feef1bedd5341a08b4b",
+      "exportSha256": "3edc521eeb45120db2cf70d4d796ac7f0c56e853b44a9feef1bedd5341a08b4b",
       "transformations": []
     },
     {
@@ -4427,8 +5147,8 @@
     },
     {
       "path": "tests/test_company_infrastructure_host.py",
-      "sourceSha256": "b51a3996b3287c9c2f8b0206ad6b1e4c0d88b3b59d26aeaa764a40f9dc15fd42",
-      "exportSha256": "b51a3996b3287c9c2f8b0206ad6b1e4c0d88b3b59d26aeaa764a40f9dc15fd42",
+      "sourceSha256": "721ebeac44d7b5d241ecbf22310271b354dd7f41921cf5503f2444ca236b159f",
+      "exportSha256": "721ebeac44d7b5d241ecbf22310271b354dd7f41921cf5503f2444ca236b159f",
       "transformations": []
     },
     {
@@ -4451,14 +5171,14 @@
     },
     {
       "path": "tests/test_company_infrastructure_worker.py",
-      "sourceSha256": "fa4ada261932e44dad1cbb20bfb959f9511290db41eb8646ffd5d723159e48bf",
-      "exportSha256": "fa4ada261932e44dad1cbb20bfb959f9511290db41eb8646ffd5d723159e48bf",
+      "sourceSha256": "943217c4afb44973c3a408b50673defb7fa030504bb47560ea0a70df2741f822",
+      "exportSha256": "943217c4afb44973c3a408b50673defb7fa030504bb47560ea0a70df2741f822",
       "transformations": []
     },
     {
       "path": "tests/test_company_initialization_entry_native.py",
-      "sourceSha256": "70988029cdc7cc11e1f21a0aadee141171484ccb7a03ed43c8f32a9d955c6938",
-      "exportSha256": "70988029cdc7cc11e1f21a0aadee141171484ccb7a03ed43c8f32a9d955c6938",
+      "sourceSha256": "a0203d76a63ebf6badaac2de65ec53536132b96a97a5bd43dc46027b9266f695",
+      "exportSha256": "a0203d76a63ebf6badaac2de65ec53536132b96a97a5bd43dc46027b9266f695",
       "transformations": []
     },
     {
@@ -4516,15 +5236,75 @@
       "transformations": []
     },
     {
+      "path": "tests/test_company_prerequisite_inputs.py",
+      "sourceSha256": "053e1aefc7f5d5bdf82587ad4f6937cdbde76f528406aa4a52e3c441bb67b1ca",
+      "exportSha256": "053e1aefc7f5d5bdf82587ad4f6937cdbde76f528406aa4a52e3c441bb67b1ca",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_prerequisite_limits.py",
+      "sourceSha256": "d777f58b1dc09aa23584e3e849e452aef5aad182b5112484b198e9aa1bcf8ba8",
+      "exportSha256": "d777f58b1dc09aa23584e3e849e452aef5aad182b5112484b198e9aa1bcf8ba8",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_prerequisite_packaging.py",
+      "sourceSha256": "3eb2d92a997bf821a864c29e4e3ba2d4d02d3e86850944fded151d950194693f",
+      "exportSha256": "3eb2d92a997bf821a864c29e4e3ba2d4d02d3e86850944fded151d950194693f",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_prerequisite_parent.py",
+      "sourceSha256": "6bdb47d048128b25eb68560d92bd416fc29b809a0e46f484326e1633d9c0b87b",
+      "exportSha256": "6bdb47d048128b25eb68560d92bd416fc29b809a0e46f484326e1633d9c0b87b",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_prerequisite_phase.py",
+      "sourceSha256": "d5c8ed32da9af839f85dcd8e5c70046659e681a7ece91adb6c0aa855b3d44dc9",
+      "exportSha256": "d5c8ed32da9af839f85dcd8e5c70046659e681a7ece91adb6c0aa855b3d44dc9",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_prerequisite_runtime.py",
+      "sourceSha256": "dac53b71e28c5add542b084a97566913d0558101336bea996d66399645544717",
+      "exportSha256": "dac53b71e28c5add542b084a97566913d0558101336bea996d66399645544717",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_prerequisites.py",
+      "sourceSha256": "4988caf9fa5819d4a7b8c6151b5b9b32982579c31c1d9dd457cc7d74df167d02",
+      "exportSha256": "4988caf9fa5819d4a7b8c6151b5b9b32982579c31c1d9dd457cc7d74df167d02",
+      "transformations": []
+    },
+    {
       "path": "tests/test_company_private_recovery_native.py",
       "sourceSha256": "a3390aa53f024130f2ab9ca68a115a2ff1c1afd1075212d297d231f571a483b7",
       "exportSha256": "a3390aa53f024130f2ab9ca68a115a2ff1c1afd1075212d297d231f571a483b7",
       "transformations": []
     },
     {
+      "path": "tests/test_company_public_entry_native.py",
+      "sourceSha256": "043e299b69f9f7e1959fb5fbde2adb95116e8e65cb62d288f0a1f1d6937fb85a",
+      "exportSha256": "043e299b69f9f7e1959fb5fbde2adb95116e8e65cb62d288f0a1f1d6937fb85a",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_public_inputs_native.py",
+      "sourceSha256": "166b93759a4a08ab3e3ff9ca3f2ccd8a0bedc67fc40d29c5f5fa5341740bd614",
+      "exportSha256": "166b93759a4a08ab3e3ff9ca3f2ccd8a0bedc67fc40d29c5f5fa5341740bd614",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_public_services.py",
+      "sourceSha256": "bc83c565d215297495c17badfb6b14a414d0cbc6a065909dfdb3ce77fb56c688",
+      "exportSha256": "bc83c565d215297495c17badfb6b14a414d0cbc6a065909dfdb3ce77fb56c688",
+      "transformations": []
+    },
+    {
       "path": "tests/test_company_quota_activation.py",
-      "sourceSha256": "fc166772ea1a8ef0fe77db0b751003c5ed4f8404a45f26983072dc4fa964bf3d",
-      "exportSha256": "fc166772ea1a8ef0fe77db0b751003c5ed4f8404a45f26983072dc4fa964bf3d",
+      "sourceSha256": "3d177fd6cc4321e70606e0735218c6b9b041a9ccafeeec48f95cf581a0bfcd7f",
+      "exportSha256": "3d177fd6cc4321e70606e0735218c6b9b041a9ccafeeec48f95cf581a0bfcd7f",
       "transformations": []
     },
     {
@@ -4559,14 +5339,14 @@
     },
     {
       "path": "tests/test_company_release_producer.py",
-      "sourceSha256": "6f68c0e7c01550c03559e9c8e0d5c7086a90675aba61bbc56bcbadac578d968b",
-      "exportSha256": "6f68c0e7c01550c03559e9c8e0d5c7086a90675aba61bbc56bcbadac578d968b",
+      "sourceSha256": "10d5e6df9a060b1812a7c46a8487275a3ac2fef75f90d14d6e15b3cd825f5ec4",
+      "exportSha256": "10d5e6df9a060b1812a7c46a8487275a3ac2fef75f90d14d6e15b3cd825f5ec4",
       "transformations": []
     },
     {
       "path": "tests/test_company_release_schema4.py",
-      "sourceSha256": "8ac44d74739415a52ffc9b9976351c7d88c42378737f56922eedaa32607712f2",
-      "exportSha256": "8ac44d74739415a52ffc9b9976351c7d88c42378737f56922eedaa32607712f2",
+      "sourceSha256": "2a9a4437bcb0b275e28e60c347e879fe3dd850e5bd057ba372e98d552c9fc33d",
+      "exportSha256": "2a9a4437bcb0b275e28e60c347e879fe3dd850e5bd057ba372e98d552c9fc33d",
       "transformations": []
     },
     {
@@ -4583,8 +5363,8 @@
     },
     {
       "path": "tests/test_company_render_io_native.py",
-      "sourceSha256": "b9976a3c1f41a75f60bb489b37e770d4bdba14c9d728f00140e4b3293d1e8139",
-      "exportSha256": "b9976a3c1f41a75f60bb489b37e770d4bdba14c9d728f00140e4b3293d1e8139",
+      "sourceSha256": "ff99d406627aeba75aa95042555f78a0fa8ae76266645d822066d56b63d40980",
+      "exportSha256": "ff99d406627aeba75aa95042555f78a0fa8ae76266645d822066d56b63d40980",
       "transformations": []
     },
     {
@@ -4631,8 +5411,8 @@
     },
     {
       "path": "tests/test_company_retention_effects.py",
-      "sourceSha256": "af491a750c2d0fba075a60c3ecdf0efcba6130c67e01925e99c3411c99f846de",
-      "exportSha256": "af491a750c2d0fba075a60c3ecdf0efcba6130c67e01925e99c3411c99f846de",
+      "sourceSha256": "5ff6bc037699a991bc014a59d91379927beec7cdb131ac0a8ecd86b1ece7884a",
+      "exportSha256": "5ff6bc037699a991bc014a59d91379927beec7cdb131ac0a8ecd86b1ece7884a",
       "transformations": []
     },
     {
@@ -4648,9 +5428,21 @@
       "transformations": []
     },
     {
+      "path": "tests/test_company_runtime_artifact.py",
+      "sourceSha256": "02cf53ca816b634cfc2547bc7b11598a99b1560400ff1ec058c35f5f38d757ec",
+      "exportSha256": "02cf53ca816b634cfc2547bc7b11598a99b1560400ff1ec058c35f5f38d757ec",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_company_runtime_bootstrap.py",
+      "sourceSha256": "ccf6502754978daff4d1f0ed35d5479cb94e622195cba0ff40af92d58c1ec7e4",
+      "exportSha256": "ccf6502754978daff4d1f0ed35d5479cb94e622195cba0ff40af92d58c1ec7e4",
+      "transformations": []
+    },
+    {
       "path": "tests/test_company_runtime_identity.py",
-      "sourceSha256": "378c29dbf4420dfa587c07868508faf89f8f102591a62ebf15b466c50e011627",
-      "exportSha256": "378c29dbf4420dfa587c07868508faf89f8f102591a62ebf15b466c50e011627",
+      "sourceSha256": "cf883ea3683dd1b141084ea373507728e492e92e9ea25d46bd87cd7b90f73c54",
+      "exportSha256": "cf883ea3683dd1b141084ea373507728e492e92e9ea25d46bd87cd7b90f73c54",
       "transformations": []
     },
     {
@@ -4661,8 +5453,8 @@
     },
     {
       "path": "tests/test_company_runtime_pair_native.py",
-      "sourceSha256": "e0f8b9d4413e57f991e4a84344b85b100c7b742551752c7069703a0130711112",
-      "exportSha256": "e0f8b9d4413e57f991e4a84344b85b100c7b742551752c7069703a0130711112",
+      "sourceSha256": "60da758303292d32f434e20f55e96195af6305d757067e86b9e5c19aa4ee197d",
+      "exportSha256": "60da758303292d32f434e20f55e96195af6305d757067e86b9e5c19aa4ee197d",
       "transformations": []
     },
     {
@@ -4733,8 +5525,8 @@
     },
     {
       "path": "tests/test_company_source_owned_execute.py",
-      "sourceSha256": "d7bcdc015fd3e9bf6c8d8de7e84b9fa7d5e6f945d267dcbe9ecbe351713364b3",
-      "exportSha256": "d7bcdc015fd3e9bf6c8d8de7e84b9fa7d5e6f945d267dcbe9ecbe351713364b3",
+      "sourceSha256": "c7c68b4fbce008f23f13fdc315bb07d79c1e155453b9226f977df6cd54be7d76",
+      "exportSha256": "c7c68b4fbce008f23f13fdc315bb07d79c1e155453b9226f977df6cd54be7d76",
       "transformations": []
     },
     {
@@ -4745,8 +5537,8 @@
     },
     {
       "path": "tests/test_company_source_tree.py",
-      "sourceSha256": "a95e4cccf2ad7ee0907f6e27696b6d0531c24a9a31298c606c1ffdfeb0019592",
-      "exportSha256": "a95e4cccf2ad7ee0907f6e27696b6d0531c24a9a31298c606c1ffdfeb0019592",
+      "sourceSha256": "8d59b655da87581c10a72b45ab3d24f2c61aae36ce92c2ba5711164a1bfb811f",
+      "exportSha256": "8d59b655da87581c10a72b45ab3d24f2c61aae36ce92c2ba5711164a1bfb811f",
       "transformations": []
     },
     {
@@ -4757,8 +5549,8 @@
     },
     {
       "path": "tests/test_company_startup_join.py",
-      "sourceSha256": "056cf2d81122f1c678e8e59bc5a6d4607ad5ea046e4c82ac911e91ccd932841d",
-      "exportSha256": "056cf2d81122f1c678e8e59bc5a6d4607ad5ea046e4c82ac911e91ccd932841d",
+      "sourceSha256": "0c2b6d795fe0ac279004dee78dfad91ad8071745356bb617d20001462ac35572",
+      "exportSha256": "0c2b6d795fe0ac279004dee78dfad91ad8071745356bb617d20001462ac35572",
       "transformations": []
     },
     {
@@ -4793,14 +5585,14 @@
     },
     {
       "path": "tests/test_installed_status_native.py",
-      "sourceSha256": "f6916637347c1d0f8fde98b20d4b1780ecd9bc879fd4b80f6a809c8f58762bed",
-      "exportSha256": "f6916637347c1d0f8fde98b20d4b1780ecd9bc879fd4b80f6a809c8f58762bed",
+      "sourceSha256": "609bc97eb0e49c4083e9095e778e5e950d8f4335c7020e5c22c3b9775e556568",
+      "exportSha256": "609bc97eb0e49c4083e9095e778e5e950d8f4335c7020e5c22c3b9775e556568",
       "transformations": []
     },
     {
       "path": "tests/test_installer_materialize.py",
-      "sourceSha256": "34a357ad9f9efe55cbbb91e724feb8693b81b645f468aa0846121a6e697f2821",
-      "exportSha256": "34a357ad9f9efe55cbbb91e724feb8693b81b645f468aa0846121a6e697f2821",
+      "sourceSha256": "b9630f834bdf16ed58ec32fb43e384004e15eb19f30dab8bde5cdbd7a44810c8",
+      "exportSha256": "b9630f834bdf16ed58ec32fb43e384004e15eb19f30dab8bde5cdbd7a44810c8",
       "transformations": []
     },
     {
@@ -4816,9 +5608,207 @@
       "transformations": []
     },
     {
+      "path": "tests/test_owner_broker.py",
+      "sourceSha256": "21ae394c1349669c8263269cbd957423d1fd6762aa4c0bd26e063ba5ef6885b1",
+      "exportSha256": "21ae394c1349669c8263269cbd957423d1fd6762aa4c0bd26e063ba5ef6885b1",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_certificates.py",
+      "sourceSha256": "fb469947f614fb0bf5c3086d4970b2e27234f7ca9116b7b2a4c7955c91ebea50",
+      "exportSha256": "fb469947f614fb0bf5c3086d4970b2e27234f7ca9116b7b2a4c7955c91ebea50",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_core_render.py",
+      "sourceSha256": "506971876b7c280e2a85869b93c45c0f769fad137c8307da004b86f783e4012e",
+      "exportSha256": "506971876b7c280e2a85869b93c45c0f769fad137c8307da004b86f783e4012e",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_data.py",
+      "sourceSha256": "c6ac8d35329417a2c50e0859b19ba847113c1d8b925b1954f42d52ca92508ca3",
+      "exportSha256": "c6ac8d35329417a2c50e0859b19ba847113c1d8b925b1954f42d52ca92508ca3",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_engine.py",
+      "sourceSha256": "1a09bb84962b662e0f2c4ce6138dd826125883ad0caf4dd4e164ac7ae93d22ff",
+      "exportSha256": "1a09bb84962b662e0f2c4ce6138dd826125883ad0caf4dd4e164ac7ae93d22ff",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_engine_activation.py",
+      "sourceSha256": "1b42776a79e216f43ed49d6ce1b7dbb89a97d826eb54b285a05c0a4d69f2b961",
+      "exportSha256": "1b42776a79e216f43ed49d6ce1b7dbb89a97d826eb54b285a05c0a4d69f2b961",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_engine_files.py",
+      "sourceSha256": "c88065d1fe33059ca702754cd3a8cbf1576c49fb4e91cc723b9b8b6983184fdb",
+      "exportSha256": "c88065d1fe33059ca702754cd3a8cbf1576c49fb4e91cc723b9b8b6983184fdb",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_engine_install.py",
+      "sourceSha256": "8dcf9aacdeeb0187a958102af5915b5e1cbeadb524fb838237c7d470a1bc6e96",
+      "exportSha256": "8dcf9aacdeeb0187a958102af5915b5e1cbeadb524fb838237c7d470a1bc6e96",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_engine_pack.py",
+      "sourceSha256": "e1606c39db2584aa34f8e5d4d0bdeb48a95d3b7b9b2e963e6d68dc51d2a0726d",
+      "exportSha256": "e1606c39db2584aa34f8e5d4d0bdeb48a95d3b7b9b2e963e6d68dc51d2a0726d",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_engine_recovery.py",
+      "sourceSha256": "e10134a97535b76940075d20710e3d2cca8b46ccb4199839c657c92cb7bbfc65",
+      "exportSha256": "e10134a97535b76940075d20710e3d2cca8b46ccb4199839c657c92cb7bbfc65",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_images.py",
+      "sourceSha256": "3abffe49677f4bcba13b860b06e278ba4fd68cbd254921a97114a3cbaf16cb44",
+      "exportSha256": "3abffe49677f4bcba13b860b06e278ba4fd68cbd254921a97114a3cbaf16cb44",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_inputs.py",
+      "sourceSha256": "3ded47a69791bdf0ed3b91cba716a82e978b8352f10964568bd49d990b2cb772",
+      "exportSha256": "3ded47a69791bdf0ed3b91cba716a82e978b8352f10964568bd49d990b2cb772",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_mirror.py",
+      "sourceSha256": "ff4e9fe05438d35a06d020a13e7dd7fc6196979d83079ce125ad664e3b30c687",
+      "exportSha256": "ff4e9fe05438d35a06d020a13e7dd7fc6196979d83079ce125ad664e3b30c687",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_mirror_source.py",
+      "sourceSha256": "082e535eea9b50bfe605a0de249f9646fae1195e4cbee6bcffff1e3bc0ac4e09",
+      "exportSha256": "082e535eea9b50bfe605a0de249f9646fae1195e4cbee6bcffff1e3bc0ac4e09",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_platform.py",
+      "sourceSha256": "570e119e5c6b731ec5c51393ebd9151ea1d266a83795682f9ad1717fc9be8808",
+      "exportSha256": "570e119e5c6b731ec5c51393ebd9151ea1d266a83795682f9ad1717fc9be8808",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_prerequisites.py",
+      "sourceSha256": "4d30d10117962188fafd1228556f91e9c0670660f73aea46ccfa5e66c46fe834",
+      "exportSha256": "4d30d10117962188fafd1228556f91e9c0670660f73aea46ccfa5e66c46fe834",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_projection.py",
+      "sourceSha256": "ae0086d30a4aa1e42ada86169c7ef5f4db15757c6e834eb55f962caef92fabfe",
+      "exportSha256": "ae0086d30a4aa1e42ada86169c7ef5f4db15757c6e834eb55f962caef92fabfe",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_projection_inputs.py",
+      "sourceSha256": "4b694623904ad5bba688a21698a2c291a1e9134a5d46d75e094d853001393cc8",
+      "exportSha256": "4b694623904ad5bba688a21698a2c291a1e9134a5d46d75e094d853001393cc8",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_redis_acl.py",
+      "sourceSha256": "eedc04316585fd0be2ca66cd9290c47be597feebbd00cbe9ff8c1d6f462c8265",
+      "exportSha256": "eedc04316585fd0be2ca66cd9290c47be597feebbd00cbe9ff8c1d6f462c8265",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_registry.py",
+      "sourceSha256": "6cb1a90fecfab267207dc775321cbab72d5ab0ec8515950d61196239b5e507e5",
+      "exportSha256": "6cb1a90fecfab267207dc775321cbab72d5ab0ec8515950d61196239b5e507e5",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_registry_storage.py",
+      "sourceSha256": "d2f64d576222e0860dd1baba38dce0c639d1c49c3a08cbab526d3c4cf6fc6270",
+      "exportSha256": "d2f64d576222e0860dd1baba38dce0c639d1c49c3a08cbab526d3c4cf6fc6270",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_service_health.py",
+      "sourceSha256": "507acaf0cd5296d2cf3310e9e68ec6a5f2c3f3ec975dd339d50336d90f5641a8",
+      "exportSha256": "507acaf0cd5296d2cf3310e9e68ec6a5f2c3f3ec975dd339d50336d90f5641a8",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_service_inputs.py",
+      "sourceSha256": "6a3fd3b8bea0919f64a07d444d4eeecb98dfca36b1834ae05d801bf6b683e4de",
+      "exportSha256": "6a3fd3b8bea0919f64a07d444d4eeecb98dfca36b1834ae05d801bf6b683e4de",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_service_installation.py",
+      "sourceSha256": "01ecccf200e2ac51bf936b13cf17bb0359cf3d8309aa9f8ba796eaf78d43ee5a",
+      "exportSha256": "01ecccf200e2ac51bf936b13cf17bb0359cf3d8309aa9f8ba796eaf78d43ee5a",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_service_runtime.py",
+      "sourceSha256": "d86b59c616b3741f37a240ad1edb831bfd435765143ad2b5734a3187d6cf66d0",
+      "exportSha256": "d86b59c616b3741f37a240ad1edb831bfd435765143ad2b5734a3187d6cf66d0",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_service_security.py",
+      "sourceSha256": "5fab4e9c8b9f1584fc6a469ef6a37d1063b82fa2d1b118fad80f9152a93a159c",
+      "exportSha256": "5fab4e9c8b9f1584fc6a469ef6a37d1063b82fa2d1b118fad80f9152a93a159c",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_services.py",
+      "sourceSha256": "8f845413550ed98074324b4bc8ce96fb3eee36cd7d326cfb783609a3faf0e217",
+      "exportSha256": "8f845413550ed98074324b4bc8ce96fb3eee36cd7d326cfb783609a3faf0e217",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_source.py",
+      "sourceSha256": "3319d03ac1d9d6e5c570b6373fb80ec777f08f819135884f828d39751383c9b1",
+      "exportSha256": "3319d03ac1d9d6e5c570b6373fb80ec777f08f819135884f828d39751383c9b1",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_stack.py",
+      "sourceSha256": "0dfc2064d4a210b31913ac4afd3ba40e69dee15897cdbb8bcd711617d2a45b30",
+      "exportSha256": "0dfc2064d4a210b31913ac4afd3ba40e69dee15897cdbb8bcd711617d2a45b30",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_storage.py",
+      "sourceSha256": "e0485a4f666efc6c1c190f6db6d3d76ffd2d895c81183b4f23033f6d11b58322",
+      "exportSha256": "e0485a4f666efc6c1c190f6db6d3d76ffd2d895c81183b4f23033f6d11b58322",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_tool_check.py",
+      "sourceSha256": "26254f5c3c84bacf71ade37b6eb0cfc53a9e9031124b4150c2d802bf021d3694",
+      "exportSha256": "26254f5c3c84bacf71ade37b6eb0cfc53a9e9031124b4150c2d802bf021d3694",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_tool_image.py",
+      "sourceSha256": "6e5aaa3f50d6c5514f357d72f351cdf22165971ac1f20d372014defe24a6adac",
+      "exportSha256": "6e5aaa3f50d6c5514f357d72f351cdf22165971ac1f20d372014defe24a6adac",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_owner_vault.py",
+      "sourceSha256": "d41c57b3eadb2eaa33ab5e46f2fadf9d673a56dc3cc1b8017694f97a55037fc7",
+      "exportSha256": "d41c57b3eadb2eaa33ab5e46f2fadf9d673a56dc3cc1b8017694f97a55037fc7",
+      "transformations": []
+    },
+    {
       "path": "tests/test_platform_foundation_materialize.py",
-      "sourceSha256": "4f2913036d1550bf81bde8e1f3727ea3eaac3352e3988de524a800e586763f38",
-      "exportSha256": "4f2913036d1550bf81bde8e1f3727ea3eaac3352e3988de524a800e586763f38",
+      "sourceSha256": "12af15bf9969123956fea29c0e13473ebe1d22ffb2a5bdbbfb86793c3588b1de",
+      "exportSha256": "12af15bf9969123956fea29c0e13473ebe1d22ffb2a5bdbbfb86793c3588b1de",
       "transformations": []
     },
     {
@@ -4835,8 +5825,14 @@
     },
     {
       "path": "tests/test_platform_source.py",
-      "sourceSha256": "f17d2bcd9a78f83f02e0e69da8b3ab4054671946debd34a602a00ca9864145fc",
-      "exportSha256": "f17d2bcd9a78f83f02e0e69da8b3ab4054671946debd34a602a00ca9864145fc",
+      "sourceSha256": "7e484d3af578978d59b7f3d84a5d46614fccf493b677676beb0401e66a4198af",
+      "exportSha256": "7e484d3af578978d59b7f3d84a5d46614fccf493b677676beb0401e66a4198af",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_prepare_vm.py",
+      "sourceSha256": "779b1995f7079f9623fced7342e2ec2930298931bc7654ed0d4567480d3f3b67",
+      "exportSha256": "779b1995f7079f9623fced7342e2ec2930298931bc7654ed0d4567480d3f3b67",
       "transformations": []
     },
     {
@@ -4847,8 +5843,32 @@
     },
     {
       "path": "tests/test_public_npm_advisories.py",
-      "sourceSha256": "d532c6582105291b83f0101136642060178b32a6512446dad6a8bf1233669bc9",
-      "exportSha256": "d532c6582105291b83f0101136642060178b32a6512446dad6a8bf1233669bc9",
+      "sourceSha256": "bb118b5a1a81977585ed787f77d0616d109f7d44520b0189715d1117bdd2534d",
+      "exportSha256": "bb118b5a1a81977585ed787f77d0616d109f7d44520b0189715d1117bdd2534d",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_release_image_scan.py",
+      "sourceSha256": "a9d802d6782049666e482cf9ba5aebd2ee501c79cbf115a1f0c4a3c19e88f3c7",
+      "exportSha256": "a9d802d6782049666e482cf9ba5aebd2ee501c79cbf115a1f0c4a3c19e88f3c7",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_resolve_images.py",
+      "sourceSha256": "75131cbfb8a69de86fe9be5e083dd5c151d955d8aa692127c4142be4505ace6c",
+      "exportSha256": "75131cbfb8a69de86fe9be5e083dd5c151d955d8aa692127c4142be4505ace6c",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_runtime_archive_gate.py",
+      "sourceSha256": "7c4b6a6f1c7ea1e0a7d9e9ab14361d4d16c5ff58301b60f577b9633b1ac6f22d",
+      "exportSha256": "7c4b6a6f1c7ea1e0a7d9e9ab14361d4d16c5ff58301b60f577b9633b1ac6f22d",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_setup_vm.py",
+      "sourceSha256": "d9ea210e7d343b4bac8738353888fce24a9b3495621a40a212908e607e9f00ff",
+      "exportSha256": "d9ea210e7d343b4bac8738353888fce24a9b3495621a40a212908e607e9f00ff",
       "transformations": []
     },
     {
@@ -4858,15 +5878,105 @@
       "transformations": []
     },
     {
+      "path": "tests/test_storage_guard.py",
+      "sourceSha256": "9c487a1888c18a67f7b5c92ef1a46c4d4a8d17d56d529a2a42d80e3cdca3202f",
+      "exportSha256": "9c487a1888c18a67f7b5c92ef1a46c4d4a8d17d56d529a2a42d80e3cdca3202f",
+      "transformations": []
+    },
+    {
       "path": "tests/test_storage_recovery_entry.py",
-      "sourceSha256": "c8239824b33ed1a6fc827899d849360ba8328d8d28704e0436c09b175347c6f8",
-      "exportSha256": "c8239824b33ed1a6fc827899d849360ba8328d8d28704e0436c09b175347c6f8",
+      "sourceSha256": "6115c979e10be6ea54d7bb9790a8016bfaf60a2709376a66f920a2f39965069e",
+      "exportSha256": "6115c979e10be6ea54d7bb9790a8016bfaf60a2709376a66f920a2f39965069e",
+      "transformations": []
+    },
+    {
+      "path": "tests/test_verify_bootstrap.py",
+      "sourceSha256": "32ea31c5c96a3c5064386b023851c68e1caf8921ac2bacbbaadc11f41fb741ad",
+      "exportSha256": "32ea31c5c96a3c5064386b023851c68e1caf8921ac2bacbbaadc11f41fb741ad",
       "transformations": []
     },
     {
       "path": "tools/dms-reference.test.ts",
       "sourceSha256": "fe96ee4333c5cd65009381a9809a37266a78aa8a42ef117f1a6566994bd0fb7c",
       "exportSha256": "fe96ee4333c5cd65009381a9809a37266a78aa8a42ef117f1a6566994bd0fb7c",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-isolation-probe/README.md",
+      "sourceSha256": "cdb254648f839d4cf2762b5a3216acac9e3aeb140fffde4431a820369d96c79d",
+      "exportSha256": "cdb254648f839d4cf2762b5a3216acac9e3aeb140fffde4431a820369d96c79d",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-isolation-probe/collect_linux.go",
+      "sourceSha256": "fb91cfd84f7c5ee9885f71688ab22db0390173c8b97f9fe42ae1243d145a4c44",
+      "exportSha256": "fb91cfd84f7c5ee9885f71688ab22db0390173c8b97f9fe42ae1243d145a4c44",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-isolation-probe/collect_linux_test.go",
+      "sourceSha256": "3beb0d582477f5560478e5808824d93cf864ccdfea544d1b4d33a7afe1087930",
+      "exportSha256": "3beb0d582477f5560478e5808824d93cf864ccdfea544d1b4d33a7afe1087930",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-isolation-probe/collect_other.go",
+      "sourceSha256": "22d34cf73e2a50fb80ceb11a242aaaa8baf2a59f952ca53de9ebb56081c88804",
+      "exportSha256": "22d34cf73e2a50fb80ceb11a242aaaa8baf2a59f952ca53de9ebb56081c88804",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-isolation-probe/main.go",
+      "sourceSha256": "db52141e6ea662d706a1e6b66db06b38d3f4a17d8181025abfee7a83084da8c5",
+      "exportSha256": "db52141e6ea662d706a1e6b66db06b38d3f4a17d8181025abfee7a83084da8c5",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-isolation-probe/main_test.go",
+      "sourceSha256": "acb7b5f81e9c779af570f773c237ed1e237945138c46881f53f2ef4c9fa295ee",
+      "exportSha256": "acb7b5f81e9c779af570f773c237ed1e237945138c46881f53f2ef4c9fa295ee",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-rpm/README.md",
+      "sourceSha256": "af6b2d6fd1bb8fd930f8ec96ddbc3399460e6b8382f824e2468bef2987a9496a",
+      "exportSha256": "af6b2d6fd1bb8fd930f8ec96ddbc3399460e6b8382f824e2468bef2987a9496a",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-rpm/build.py",
+      "sourceSha256": "dab1ad0159edb81fb149c9f425bcccd03f86fa41bb1f4ab775993723e62f4c0f",
+      "exportSha256": "dab1ad0159edb81fb149c9f425bcccd03f86fa41bb1f4ab775993723e62f4c0f",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-rpm/producer.py",
+      "sourceSha256": "4762c8ecc2a77651a0c3753b270f9b9252c3f775660dec08dddd259ff7f49b82",
+      "exportSha256": "4762c8ecc2a77651a0c3753b270f9b9252c3f775660dec08dddd259ff7f49b82",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-rpm/test_build.py",
+      "sourceSha256": "d8df05b849d0a2661bb7e01f94f30124d5813c6e4a7591a485d8f7c18d17a134",
+      "exportSha256": "d8df05b849d0a2661bb7e01f94f30124d5813c6e4a7591a485d8f7c18d17a134",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-rpm/test_producer.py",
+      "sourceSha256": "11eef6e8fa2dd6a7a3e82a8490a76711414826ade4b4be46ab94c953bbc95dde",
+      "exportSha256": "11eef6e8fa2dd6a7a3e82a8490a76711414826ade4b4be46ab94c953bbc95dde",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-rpm/test_verify.py",
+      "sourceSha256": "516b15590895bf44788fe3bbceec4aedcd36ddf161a3dfd8a8585cbb2ce07565",
+      "exportSha256": "516b15590895bf44788fe3bbceec4aedcd36ddf161a3dfd8a8585cbb2ce07565",
+      "transformations": []
+    },
+    {
+      "path": "tools/engine-rpm/verify.py",
+      "sourceSha256": "0b10e3e7c8c5d6fd9d5984846d2dd0f50dfe29e6ad91c81c27c9b542357cc8ad",
+      "exportSha256": "0b10e3e7c8c5d6fd9d5984846d2dd0f50dfe29e6ad91c81c27c9b542357cc8ad",
       "transformations": []
     },
     {
@@ -4883,8 +5993,8 @@
     },
     {
       "path": "tools/qualify-models.ts",
-      "sourceSha256": "0322a564b7bd904590e3ab0a83bbe489446a49fb79413d6fa10e198e0f97ffb7",
-      "exportSha256": "0322a564b7bd904590e3ab0a83bbe489446a49fb79413d6fa10e198e0f97ffb7",
+      "sourceSha256": "6f4e501a3a532e404b3a4f0614c55469eab85712145540e897d8971085119cf9",
+      "exportSha256": "6f4e501a3a532e404b3a4f0614c55469eab85712145540e897d8971085119cf9",
       "transformations": []
     },
     {
@@ -4897,6 +6007,24 @@
       "path": "tools/rehearse-dms-update.ts",
       "sourceSha256": "7807e2f19284007a1361e16f960e2f30c36c88ae66b7b39d4e6cbe6418b6846c",
       "exportSha256": "7807e2f19284007a1361e16f960e2f30c36c88ae66b7b39d4e6cbe6418b6846c",
+      "transformations": []
+    },
+    {
+      "path": "tools/runtime-probe/README.md",
+      "sourceSha256": "56ffbf5596c5141f824375ee0e536946469c1610e156afa21d8df13b17d26312",
+      "exportSha256": "56ffbf5596c5141f824375ee0e536946469c1610e156afa21d8df13b17d26312",
+      "transformations": []
+    },
+    {
+      "path": "tools/runtime-probe/main.go",
+      "sourceSha256": "1bd47c7305a085248ed142033a7c3f54d89d0ca77cb7bd0118d7e610644f4560",
+      "exportSha256": "1bd47c7305a085248ed142033a7c3f54d89d0ca77cb7bd0118d7e610644f4560",
+      "transformations": []
+    },
+    {
+      "path": "tools/runtime-probe/main_test.go",
+      "sourceSha256": "63ce2c64ef7dbbc44f7647a3ebf1ea5eb0c9180006ca188fce9249e1676714ed",
+      "exportSha256": "63ce2c64ef7dbbc44f7647a3ebf1ea5eb0c9180006ca188fce9249e1676714ed",
       "transformations": []
     },
     {

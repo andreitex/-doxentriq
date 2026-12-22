@@ -23,11 +23,12 @@ UNRELEASED_HANDLES = []
 # Imports inside immutable container images remain a separate signed-image scope.
 INSTALLER_RUNTIME_SOURCES = tuple(sorted((
     'scripts/autosoft.sh', 'scripts/backup_quiescence.py', 'scripts/backup_recovery.py',
+    'scripts/boot_binding_refresh.py',
     'scripts/bootstrap.py', 'scripts/build-company-release.sh',
     'scripts/certificates.sh', 'scripts/checkpoint_admission.py',
     'scripts/company_source.py', 'scripts/host_kernel_security.py', 'scripts/identity.py',
     'scripts/host_package_inventory.py', 'scripts/install-lock.sh',
-    'scripts/install-runtime-gate.sh', 'scripts/install.sh',
+    'scripts/install-runtime-gate.sh', 'scripts/install.sh', 'scripts/installation-status.py',
     'scripts/installation_identity.py', 'scripts/installer_parent.py',
     'scripts/keycloak-provision.mjs', 'scripts/keycloak-start.sh', 'scripts/lib.sh',
     'scripts/maintenance-broker-security.mjs', 'scripts/maintenance.py',

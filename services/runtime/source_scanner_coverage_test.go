@@ -156,8 +156,8 @@ func TestSourceScannerNpmInventoryAcceptsMaintainedDMSLock(t *testing.T) {
 		}
 		return b
 	}
-	manifest := read("package.json", "9de12ec3a564b113cc161d58844f6581aac68164c7de233ff51f37f5252b5261", 410)
-	lock := read("package-lock.json", "22ff55bb47da40b379c90c595b8c57216a396fa548043658dc50869a80f203e5", 46697)
+	manifest := read("package.json", "3eff13ae606d0254c2b0fc9707bd9154eb1d341af94437cc3a102563e103aead", 410)
+	lock := read("package-lock.json", "1cf39937000c1bf2566b69749ad0c233391f0d1c920bc6c642b6b132fb54e084", 50390)
 	got, err := sourceNpmPackages(manifest, lock)
 	if err != nil {
 		t.Fatalf("maintained DMS lock dialect refused: %v", err)
@@ -168,11 +168,11 @@ func TestSourceScannerNpmInventoryAcceptsMaintainedDMSLock(t *testing.T) {
 	}
 	sort.Strings(keys)
 	// Independently captured from this exact maintained lock, including all
-	// 69 development and 53 optional entries, not the scanner's report.
-	if len(keys) != 85 || hashBytes([]byte(strings.Join(keys, "\n")+"\n")) != "4c97269a9e63287de238fdc032d00b0fa9a39a08e687fbddcee22ddb53dcca7d" {
+	// 76 development and 63 optional entries, not the scanner's report.
+	if len(keys) != 91 || hashBytes([]byte(strings.Join(keys, "\n")+"\n")) != "bdcfa698e54b73071b8cf742fa403f51962180c7c5c68a8ec5620c8db0b0cd27" {
 		t.Fatal("maintained DMS dependency identities were dropped or relabeled")
 	}
-	for _, key := range []string{"jose\x006.2.12", "vite\x008.3.4", "@rolldown/binding-linux-x64-gnu\x001.2.13", "lightningcss-linux-x64-gnu\x001.33.0"} {
+	for _, key := range []string{"jose\x006.2.12", "vite\x008.3.8", "@rolldown/binding-linux-x64-gnu\x001.2.19", "lightningcss-linux-x64-gnu\x001.33.0"} {
 		if !got[key] {
 			t.Fatal("maintained direct/dev/optional/transitive dependency disappeared")
 		}

@@ -375,6 +375,14 @@ def output(args,*,seconds=COMMAND_SECONDS,maximum=COMMAND_BYTES):
         if uncertain:raise QuotaUnavailable('Quota command exit is uncertain') from None
 
 def mount_proof(data,command=output):
+    """Host installation and initialization require a writable data mount."""
+    return _mount_proof(data,command,quota_service=False)
+
+def service_mount_proof(data,command=output):
+    """Only the restricted quota service uses a read-only data root."""
+    return _mount_proof(data,command,quota_service=True)
+
+def _mount_proof(data,command,*,quota_service):
     protected_directory(data)
     require(re.fullmatch(r'/[A-Za-z0-9_./-]+',str(data)) is not None)
     marker=data/'.autosoft-encrypted';read_protected(marker,1024)
@@ -382,7 +390,20 @@ def mount_proof(data,command=output):
     require(stat.S_ISBLK(mapper.stat().st_mode) and data.stat().st_dev==mapper.stat().st_rdev)
     value=command(['/usr/bin/findmnt','-n','-o','SOURCE,FSTYPE,OPTIONS','--target',str(data)]).strip().split()
     require(len(value)==3 and Path(value[0]).resolve(strict=True)==mapper.resolve(strict=True) and value[1]=='xfs')
-    options=set(value[2].split(','));require('rw' in options and bool(options&{'prjquota','pquota'}))
+    options=set(value[2].split(','))
+    require(options&{'rw','ro'}==({'ro'} if quota_service else {'rw'}) and bool(options&{'prjquota','pquota'}))
+    if quota_service:
+        require({'nodev','nosuid'}<=options)
+        # A writable sibling or the underlying XFS superblock does not prove
+        # that these exact systemd ReadWritePaths are writable in this view.
+        for suffix in ('quota','runtime/storage'):
+            path=data/suffix
+            info=protected_directory(path)
+            require(info.st_dev==data.stat().st_dev and info.st_gid==0 and stat.S_IMODE(info.st_mode)==0o700)
+            row=command(['/usr/bin/findmnt','-n','-o','SOURCE,FSTYPE,OPTIONS','--mountpoint',str(path)]).strip().split()
+            require(len(row)==3 and row[:2]==[value[0]+'[/'+suffix+']','xfs'])
+            flags=set(row[2].split(','))
+            require({'rw','nodev','nosuid'}<=flags and 'ro' not in flags)
     rows=command(['/usr/sbin/xfs_quota','-x','-c','state -p',str(data)]).splitlines()
     require(len(rows)<=32 and sum('quota state on ' in line for line in rows)==1 and rows.count('Project quota state on '+str(data)+' ('+value[0]+')')==1)
     require(sum(line.strip()=='Accounting: ON' for line in rows)==1 and sum(line.strip()=='Enforcement: ON' for line in rows)==1 and not any('OFF' in row for row in rows))

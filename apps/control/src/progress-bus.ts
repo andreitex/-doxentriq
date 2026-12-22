@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import { readFile } from 'node:fs/promises';
 import type { State, Store } from './store.ts';
+import { checkStoreReadiness } from './store.ts';
 const channel = 'platform:events';
 /** Redis carries only disposable wakeups. Every SSE replay is read from the durable store. */
 export class ProgressBus {
@@ -28,6 +29,7 @@ export class ObservableStore implements Store {
     await this.bus.publish(jobs).catch(() => undefined); return result;
   }
   read<T>(action: (state: State) => T): Promise<T> { return this.durable.read(action); }
+  checkReadiness(): Promise<void> { return checkStoreReadiness(this.durable); }
   subscribe(jobId: string, listener: () => void): () => void { return this.bus.subscribe(jobId, listener); }
   async close(): Promise<void> { await this.bus.close(); await this.durable.close(); }
 }

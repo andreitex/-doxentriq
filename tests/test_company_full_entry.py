@@ -141,7 +141,7 @@ class FullEntryControls(unittest.TestCase):
             self.assertNotIn(F.BACKEND,entry.origin.modules)
             self.assertNotIn(F.MATERIALIZER,entry.origin.modules)
             self.assertIs(modules[F.BACKEND].UNRELEASED_HANDLES,modules[F.BACKEND].UNRELEASED_RESOURCES)
-            self.assertEqual(modules[F.MATERIALIZER].FILE_COUNT,62)
+            self.assertEqual(modules[F.MATERIALIZER].FILE_COUNT,64)
             self.assertFalse(modules[F.BACKEND].UNRELEASED_RESOURCES)
             self.assertFalse(modules[F.MATERIALIZER].UNRELEASED_HANDLES)
 

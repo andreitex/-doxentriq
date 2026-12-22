@@ -21,6 +21,11 @@ runtime_gate_file() {
   [[ "$mode" =~ ^[0-7]{3,4}$ ]] && (( (8#$mode & 8#022) == 0 )) || die 'Runtime gate file is writable by another user.'
 }
 
+runtime_gate_socket_content() {
+  # A socket unit can listen even if the corresponding daemon never runs.
+  printf '[Unit]\nRequiresMountsFor=%s\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\nConditionPathIsMountPoint=%s\n' "$1" "$1"
+}
+
 runtime_gate_storage_content() {
   local data=${1:?encrypted data directory required} guard=${2:?storage guard required}
   printf '[Unit]\nRequiresMountsFor=%s\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\n[Service]\nExecStartPre=/bin/bash %s\n' "$data" "$guard"
@@ -98,6 +103,8 @@ complete_runtime_gate() {
     runtime_gate_file "$units/$unit.d/autosoft-storage.conf"
     cmp -s "$units/$unit.d/autosoft-storage.conf" <(runtime_gate_storage_content "$data" "$guard") || die 'Persistent encrypted-storage unit guard differs from its exact trusted paths.'
   done
+  runtime_gate_file "$units/docker.socket.d/autosoft-storage.conf"
+  cmp -s "$units/docker.socket.d/autosoft-storage.conf" <(runtime_gate_socket_content "$data") || die 'The Docker socket must wait for encrypted storage.'
   runtime_gate_directory "$(dirname -- "$guard")"; runtime_gate_file "$guard"
   /bin/bash "$guard" || die 'Encrypted-storage readiness check failed; runtime units remain gated.'
   if [[ -e "$config/runtime-bootstrap.ready" || -L "$config/runtime-bootstrap.ready" ]]; then

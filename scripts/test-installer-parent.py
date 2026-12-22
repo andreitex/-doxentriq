@@ -371,6 +371,122 @@ class ParentTests(unittest.TestCase):
         self.assertFalse(any(row[0] == 'open' and row[2] == 'autosoft-install-admission' for row in system.log))
 
 
+class PidfdProfileTests(unittest.TestCase):
+    def setUp(self):
+        self.fake = FakeSystem()
+        self.native = object.__new__(P.NativeSystem)
+        for name in ('lstat', 'fstat', 'open', 'cloexec', 'close', 'device', 'read', 'names', 'identity',
+                     'pidfd', 'alive', 'parent_descriptor', 'descriptor_info', 'inherited'):
+            setattr(self.native, name, getattr(self.fake, name))
+        self.magic = 0x09041934
+        self.native.filesystem = lambda fd: self.magic if self.fake.descriptors[fd][0] == 'pidfd' else self.fake.filesystem(fd)
+        pid = patch.object(P.os, 'getpid', return_value=self.fake.own)
+        link = patch.object(P.os, 'readlink', return_value='anon_inode:[pidfd]')
+        pid.start()
+        self.addCleanup(pid.stop)
+        self.link = link.start()
+        self.addCleanup(link.stop)
+
+    def acquire(self, injected=False):
+        held = P.HeldParent(ARGS, self.native, injected)
+        self.addCleanup(held.close)
+        held.acquire()
+        return held
+
+    def refuse_change(self, held, **changes):
+        self.fake.descriptors[held.pid_fd] = 'pidfd', replace(held.pidfd_metadata, **changes)
+        with self.assertRaisesRegex(P.ParentUnavailable, '^installer-parent-unavailable$'):
+            held.check()
+        self.assertFalse(self.fake.descriptors)
+
+    def test_shared_pidfd_timestamps_can_change_during_acquisition_and_use(self):
+        def drifting(fd):
+            meta = self.fake.fstat(fd)
+            if self.fake.descriptors[fd][0] == 'pidfd':
+                return replace(meta, st_mtime_ns=len(self.fake.log), st_ctime_ns=len(self.fake.log) + 1)
+            return meta
+        self.native.fstat = drifting
+        held = self.acquire()
+        initial = held.pidfd_metadata
+        self.assertEqual(self.link.call_count, 7)
+        self.assertFalse(held.check()['nativeAuthorized'])
+        self.assertIs(held.pidfd_metadata, initial)
+        self.assertEqual(self.link.call_count, 11)
+        for call in self.link.call_args_list:
+            self.assertEqual(call.args, (f'73/fd/{held.pid_fd}',))
+            self.assertEqual(call.kwargs, {'dir_fd': held.directories['/proc'][0]})
+
+    def test_shared_pidfd_all_other_fields_and_timestamp_types_remain_strict(self):
+        for field in P.FIELDS:
+            with self.subTest(field=field):
+                held = self.acquire()
+                value = True if field in ('st_ctime_ns', 'st_mtime_ns') else getattr(held.pidfd_metadata, field) + 1
+                self.refuse_change(held, **{field: value})
+
+    def test_injected_and_pidfs_even_with_identical_link_keep_both_timestamps(self):
+        for field in ('st_mtime_ns', 'st_ctime_ns'):
+            with self.subTest(field=field):
+                self.magic = 0x09041934
+                self.link.reset_mock()
+                self.refuse_change(self.acquire(injected=True), **{field: 99})
+                self.link.assert_not_called()
+                self.magic = 0x50494446
+                self.refuse_change(self.acquire(), **{field: 99})
+
+    def test_wrong_anonymous_inode_link_refuses_initial_binding(self):
+        self.link.return_value = 'anon_inode:[eventfd]'
+        with self.assertRaises(P.ParentUnavailable):
+            self.acquire()
+        self.assertFalse(any(row[0] == 'open' and row[2] == 'autosoft-install-admission' for row in self.fake.log))
+
+    def test_protected_proc_fd_and_link_required_at_recheck(self):
+        held = self.acquire()
+        with patch.object(self.native, 'proc_fd', held.base):
+            self.refuse_change(held)
+        held = self.acquire()
+        with patch.object(self.fake, 'proc_magic', 0x58465342):
+            self.refuse_change(held)
+        held = self.acquire()
+        self.link.side_effect = OSError('private link failure')
+        self.refuse_change(held)
+
+    def test_live_pidfd_and_exact_kernel_record_required_despite_timestamp_drift(self):
+        held = self.acquire()
+        with patch.object(self.fake, 'dead', True):
+            self.refuse_change(held, st_ctime_ns=45)
+        for old, new in ((b'mnt_id:\t9', b'mnt_id:\t8'), (b'02000002', b'02004002'),
+                         (b'Pid:\t42', b'Pid:\t43'), (b'NSpid:\t42', b'NSpid:\t43')):
+            with self.subTest(old=old):
+                held = self.acquire()
+                raw = self.fake.descriptor_info(self.fake.own, held.pid_fd)
+                self.assertIn(old, raw)
+                def changed(pid, fd):
+                    if pid == self.fake.own and fd == held.pid_fd:
+                        return raw.replace(old, new, 1)
+                    return self.fake.descriptor_info(pid, fd)
+                with patch.object(self.native, 'descriptor_info', side_effect=changed):
+                    self.refuse_change(held, st_mtime_ns=45)
+
+    def test_guard_detects_profile_or_cloexec_drift_during_fdinfo_read(self):
+        for kind in ('target', 'magic', 'cloexec'):
+            with self.subTest(kind=kind):
+                held = self.acquire()
+                def changed(pid, fd):
+                    raw = self.fake.descriptor_info(pid, fd)
+                    if kind == 'target':
+                        self.link.return_value = 'anon_inode:[eventfd]'
+                    elif kind == 'magic':
+                        self.magic = 0x50494446
+                    else:
+                        self.fake.inheritable = True
+                    return raw
+                with patch.object(self.native, 'descriptor_info', side_effect=changed), self.assertRaises(P.ParentUnavailable):
+                    held._pidfd_guard()
+                held.close()
+                self.link.return_value = 'anon_inode:[pidfd]'
+                self.magic = 0x09041934
+
+
 class ParserAndNativeSeamTests(unittest.TestCase):
     def test_pidfdinfo_strict_kernel_type_pid_namespace_inode_flags_and_caps(self):
         system = FakeSystem()

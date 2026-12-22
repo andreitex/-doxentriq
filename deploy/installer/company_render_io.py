@@ -72,6 +72,10 @@ def plan(cfg):
     if cfg['certificate_mode']=='selfsigned':
         add('public-tls/server.key',uid=10001);add('public-tls/server.crt',uid=10001)
         temporary.update({'public-tls/request.csr','public-tls/extensions.cnf'})
+    else:
+        require(cfg['certificate_mode']in('route53','gcloud','cpanel'))
+        add('public-tls/server.key',uid=10001);add('public-tls/server.crt',uid=10001)
+        add('config/acme-issuance.json',0o400)
     fresh_dirs={'otel-offsets':(0o750,10001,10001),'imports':(0o755,0,0),
         'config/redis':(0o700,999,999),'secrets/control':(0o700,10001,10001),
         'secrets/metrics':(0o700,65534,65534)}
@@ -138,11 +142,12 @@ class RenderIO:
     declared local operation; arbitrary ancestor changes are never adopted.
     """
     def __init__(self,root,source_root,source_bytes,cfg,*,check_authority,process_factory,
-                 readonly=False,expected=None,clock=time.monotonic,timeout=600):
+                 readonly=False,expected=None,clock=time.monotonic,timeout=600,acme_verifier=None):
         require(os.name=='posix' and os.geteuid()==0 and 0<timeout<=600)
         self.root=str(root);self.source_root=str(source_root)
         require(self.root.startswith('/') and self.root.rstrip('/')==self.root and '..' not in self.root.split('/'))
         self.cfg=cfg;self.spec=plan(cfg);self.source_bytes=source_bytes
+        self.acme_verifier=acme_verifier
         self.authority,self.clock,self.deadline=check_authority,clock,clock()+timeout
         self.readonly=readonly;self.dirs={};self.files={};self.created=set();self.deleted=set();self.poisoned=False
         self.calls=0;self.total=0;self.pending={};self.labels={};self.unknown=[]

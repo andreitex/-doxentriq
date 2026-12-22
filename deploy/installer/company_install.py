@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
 import re
 import selectors
 import signal
@@ -20,7 +21,10 @@ import uuid
 TRUSTED_CODE = {}  # @TRUSTED_CODE@
 COMPANY_FINGERPRINT = '@COMPANY_FINGERPRINT@'
 HOST_CATALOGS = None  # @COMPANY_HOST_CATALOGS@
+PREREQUISITE_INPUTS = None  # @COMPANY_PREREQUISITE_INPUTS@
+RUNTIME_ARTIFACT = None  # @COMPANY_RUNTIME_ARTIFACT@
 BASE = Path('/opt/autosoft-company')
+HOST_COMMAND = Path('/usr/local/sbin/autosoft')
 FIELDS = ('st_dev','st_ino','st_mode','st_uid','st_gid','st_nlink','st_size','st_mtime_ns','st_ctime_ns')
 ENV = {'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LC_ALL':'C','LANG':'C','HOME':'/','TZ':'UTC'}
 UNKNOWN = []
@@ -47,16 +51,16 @@ def validate(request, fingerprint=COMPANY_FINGERPRINT):
     require(type(fingerprint) is str and re.fullmatch('[a-f0-9]{64}',fingerprint) is not None)
     for key in ('bundleRoot','sourceRoot','keyPath','dataDir','backingFile'):path(request[key])
     require(type(request['capacityGiB']) is int and 32 <= request['capacityGiB'] <= 4096)
-    data=request['dataDir'];backing=request['backingFile']
+    data=request['dataDir'];backing=request['backingFile'];base=BASE.as_posix()
     require(data.startswith('/srv/') and not data.startswith('/srv/autosoft-company/') and not backing.startswith(data+'/')
-        and backing != data and not data.startswith(str(BASE)+'/'))
-    require(all(request[key].startswith(str(BASE)+'/incoming/') for key in ('bundleRoot','sourceRoot')))
-    require(request['keyPath'].startswith(str(BASE)+'/bootstrap/') and request['keyPath'].endswith('.pem'))
+        and backing != data and not data.startswith(base+'/'))
+    require(all(request[key].startswith(base+'/incoming/') for key in ('bundleRoot','sourceRoot')))
+    require(request['keyPath'].startswith(base+'/bootstrap/') and request['keyPath'].endswith('.pem'))
     require(not request['bundleRoot'].startswith(data+'/') and not request['sourceRoot'].startswith(data+'/'))
     return dict(request)
 
 def load_trusted(records=TRUSTED_CODE):
-    require(type(records) is dict and set(records) == {'verify-release.py','installer_materialize.py','installer_parent.py','company_native_station.py','company_host_tool_profiles.py','company_host_packages.py','company_host_package_runtime.py','company_engine_packages.py','company_engine_native.py','company_engine_elf.py'})
+    require(type(records) is dict and set(records) == {'verify-release.py','installer_materialize.py','installer_parent.py','company_native_station.py','company_host_tool_profiles.py','company_host_packages.py','company_host_package_runtime.py','company_engine_packages.py','company_engine_native.py','company_engine_elf.py','company_prerequisites.py','company_prerequisite_runtime.py','company_prerequisite_inputs.py','company_runtime_artifact.py'})
     result={}
     for name,row in records.items():
         require(type(row) is dict and set(row) == {'sha256','bytes','base64'} and type(row['bytes']) is int and 0 < row['bytes'] <= 131072)
@@ -102,11 +106,16 @@ class NativeState:
             except BaseException:UNKNOWN.append((self,fd));raise
     def write(self,p,raw):
         p=Path(p);require(type(raw) is bytes and 0 < len(raw) <= 131072);self.ancestors(p)
-        fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+        flags=os.O_RDWR if p==HOST_COMMAND else os.O_WRONLY
+        fd=os.open(p,flags|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
         try:
             offset=0
             while offset < len(raw):
                 count=os.write(fd,raw[offset:offset+65536]);require(type(count) is int and count > 0);offset+=count
+            if p==HOST_COMMAND:
+                # Never enable execution of a short or unconfirmed write.
+                require(os.pread(fd,len(raw)+1,0)==raw and identity(os.fstat(fd))==identity(self.protected(p)))
+                os.fchmod(fd,0o755)
             os.fsync(fd)
         finally:
             try:os.close(fd)
@@ -132,17 +141,29 @@ class NativeRunner:
         require(os.name == 'posix' and hasattr(os,'waitid') and hasattr(os,'WNOWAIT') and hasattr(os,'pidfd_open') and not UNKNOWN)
         require(signal.getsignal(signal.SIGCHLD) == signal.SIG_DFL)
         self.deadline=time.monotonic()+3600;self.calls=0
-    def run(self,argv,timeout=600):
+    def run(self,argv,timeout=600,*,sealed_input=None):
         require(not UNKNOWN and type(argv) is list and 0 < len(argv) <= 32 and type(timeout) is int and 0 < timeout <= 1800)
         require(all(type(arg) is str and 0 < len(arg.encode()) <= 65536 and '\x00' not in arg for arg in argv)
             and sum(len(arg.encode())+1 for arg in argv) <= 131072 and argv[0] in ('/bin/bash','/usr/bin/python3','/usr/bin/findmnt',
                 '/usr/bin/systemctl','/usr/bin/docker','/usr/bin/rpm','/usr/bin/dpkg-query','/usr/bin/getent','/usr/sbin/getenforce','/usr/sbin/semodule','/usr/sbin/matchpathcon','/usr/sbin/cryptsetup','/usr/sbin/losetup','/usr/sbin/swapon','/usr/bin/systemd-escape','/usr/local/bin/runsc'))
         require(time.monotonic() < self.deadline);self.calls+=1;require(self.calls <= 48)
+        inherited=()
+        if sealed_input is not None:
+            import fcntl
+            require(type(sealed_input)is int and 3<=sealed_input<=2147483647
+                and len(argv)==13 and argv[:4]==['/bin/bash','--noprofile','--norc','-c']
+                and argv[4].startswith("DOXENTRIQ_RUNTIME_ARTIFACT_PATH='/proc/self/fd/"+str(sealed_input)+"'\n")
+                and argv[4].endswith('\ncompany_prepare_phase "$@"\n') and argv[5]=='company-foundation')
+            info=os.fstat(sealed_input);seals=fcntl.F_SEAL_WRITE|fcntl.F_SEAL_SHRINK|fcntl.F_SEAL_GROW|fcntl.F_SEAL_SEAL
+            require(stat.S_ISREG(info.st_mode) and info.st_uid==info.st_gid==0 and info.st_nlink==0
+                and stat.S_IMODE(info.st_mode)==0o400 and 0<info.st_size<=128*1024**2
+                and fcntl.fcntl(sealed_input,fcntl.F_GET_SEALS)==seals)
+            inherited=(sealed_input,)
         process=None;pidfd=None;selector=None;streams=[];buffers={};failed=False;known=False;released=False
         end=min(self.deadline,time.monotonic()+timeout)
         try:
             process=subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
-                env=ENV,cwd='/',close_fds=True,start_new_session=True)
+                env=ENV,cwd='/',close_fds=True,pass_fds=inherited,start_new_session=True)
             streams=[process.stdout,process.stderr];buffers={'stdout':bytearray(),'stderr':bytearray()}
             pidfd=os.pidfd_open(process.pid);selector=selectors.DefaultSelector()
             for label,stream in (('stdout',process.stdout),('stderr',process.stderr)):
@@ -208,13 +229,13 @@ class NativeOutputFiles:
     def close(self,fd):os.close(fd)
 
 class PersistedOutput:
-    """Hold exact62 files, five tree directories and all ancestors through effects."""
+    """Hold exactly 64 files, five tree directories and all ancestors through effects."""
     def __init__(self,held,root,catalog,*,files=None,clock=time.monotonic):
         self.held=held;self.root=Path(root);self.files=files or NativeOutputFiles();self.clock=clock
         self.active=True;self.unknown=False;self.owned=[];self.records={};self.expected={};self.started=self.clock()
         try:
             require(not UNKNOWN);held.recheck();require(self.root.is_absolute())
-            for group,attribute,count in (('sources','SOURCES',44),('templates','TEMPLATES',10),('configs','CONFIGS',5),('provenance','PROVENANCE',3)):
+            for group,attribute,count in (('sources','SOURCES',46),('templates','TEMPLATES',10),('configs','CONFIGS',5),('provenance','PROVENANCE',3)):
                 allowed=getattr(catalog,attribute);captured=getattr(held,group)
                 require(type(allowed) is tuple and len(allowed) == count and len(set(allowed)) == count
                     and isinstance(captured,Mapping) and set(captured) == set(allowed))
@@ -224,7 +245,7 @@ class PersistedOutput:
                     raw=captured[name];require(type(raw) is bytes and 0 < len(raw) <= 1024**2)
                     relative=name if group in ('sources','templates') else 'company-release/'+name
                     require(relative not in self.expected);self.expected[relative]=raw
-            require(len(self.expected) == 62 and sum(map(len,self.expected.values())) <= 20*1024**2)
+            require(len(self.expected) == 64 and sum(map(len,self.expected.values())) <= 20*1024**2)
             ancestors=tuple(reversed(self.root.parents));require(len(ancestors) <= 32)
             for p in ancestors:self._open(p,True,False)
             for name in ('','scripts','deploy','deploy/config','company-release'):self._open(self.root/name,True,True)
@@ -310,7 +331,7 @@ def phase_command(held,name,execution_root,final_root,request):
 def inventory(state,root,held):
     expected={name:raw for group in (held.sources,held.templates) for name,raw in group.items()}
     expected.update({'company-release/'+name:raw for group in (held.configs,held.provenance) for name,raw in group.items()})
-    require(len(expected) == 62)
+    require(len(expected) == 64)
     parents={Path(''),Path('scripts'),Path('deploy'),Path('deploy/config'),Path('company-release')}
     for parent in parents:
         names={Path(name).relative_to(parent).parts[0] for name in expected if parent == Path('') or parent in Path(name).parents}
@@ -318,7 +339,67 @@ def inventory(state,root,held):
     for name,raw in expected.items():require(state.read(Path(root)/name,1024**2) == raw)
     return sha(canonical({name:{'bytes':len(raw),'sha256':sha(raw)} for name,raw in sorted(expected.items())}))
 
-def measure(state,runner,request,final_root,held,*,output=None):
+def verify_boot_tables(state, request):
+    """A working live mount does not prove that the next boot has its dependencies."""
+    for path, expected in (
+        ('/etc/crypttab', 'autosoft-data '+request['backingFile']+' /etc/autosoft/storage.key luks,nofail,headless=yes,tries=1'),
+        ('/etc/fstab', '/dev/mapper/autosoft-data '+request['dataDir']+' xfs defaults,prjquota,nosuid,nodev,nofail,x-systemd.device-timeout=60s 0 0'),
+    ):
+        require(state.exists(path))
+        raw=state.read(path)
+        require(0<len(raw)<=131072)
+        text=raw.decode().replace('\r\n','\n')
+        require(re.search(r'[\0\v\f\r\x1c-\x1e\x85\u2028\u2029]',text) is None)
+        rows=[]
+        for line in text.split('\n'):
+            parts=line.split()
+            if not parts or parts[0].startswith('#'):continue
+            require(path!='/etc/fstab' or parts[2:3]!=['swap'])
+            for value, key in zip(parts,expected.split()[:2]):
+                decoded=re.sub(r'\\([0-7]{3})',lambda m:chr(int(m[1],8)),value)
+                if posixpath.normpath(decoded).replace('//','/')==key:
+                    rows.append(line)
+                    break
+        require(rows==[expected])
+
+
+def host_command(held):
+    """Keep the diagnostic and recovery command together in one exclusive write."""
+    shell=held.sources.get('scripts/autosoft.sh')
+    status=held.sources.get('scripts/installation-status.py')
+    marker=b'\n# DOXENTRIQ_OFFLINE_STATUS\n'
+    end=b'DOXENTRIQ_INSTALLATION_STATUS'
+    require(type(shell) is bytes and shell.count(marker)==1 and type(status) is bytes
+            and status.startswith(b'#!/usr/bin/env python3\n') and status.endswith(b'\n')
+            and end not in status and b'\x00' not in status and b'\r' not in status)
+    dispatch=(b'\nif [[ "${1:-}" = installation-status ]]; then\n  shift\n'
+              b'  exec /usr/bin/python3 -I -B -S - "$@" <<\''+end+b"'\n"+status+end+b'\nfi\n')
+    command=shell.replace(marker,dispatch)
+    require(len(command)<=131072)
+    return command
+
+
+def verify_host_command(state,held):
+    """Recovery and observation must both work while the encrypted tree is offline."""
+    expected=host_command(held)
+    require(state.exists(HOST_COMMAND) and state.read(HOST_COMMAND)==expected)
+    require(stat.S_IMODE(state.protected(HOST_COMMAND).st_mode)==0o755)
+
+
+def docker_record(raw):
+    def unique(rows):
+        obj=dict(rows)
+        require(len(rows)==len(obj))
+        return obj
+    try:
+        value=json.loads(raw,object_pairs_hook=unique,parse_constant=lambda _:require(False))
+    except (ValueError,RecursionError):
+        raise FoundationUnavailable('company-foundation-unavailable') from None
+    require(type(value) is dict)
+    return value
+
+def measure(state,runner,request,final_root,held,*,output=None,version_validator=None):
+    verify_host_command(state,held)
     data=Path(request['dataDir']);host=Path('/etc/autosoft')
     records={name:json.loads(state.read(host/name)) for name in ('installation.intent.json','installation.json','installation.storage-receipt.json')}
     require(not state.exists(host/'installation.pending.json') and not state.exists(host/'installation.complete'))
@@ -344,15 +425,23 @@ def measure(state,runner,request,final_root,held,*,output=None):
     require(len(mount) == 4 and mount[0] == str(data) and mount[1] == '/dev/mapper/autosoft-data' and mount[2] == 'xfs'
             and {'rw','nosuid','nodev'} <= set(mount[3].split(',')) and bool({'prjquota','pquota'} & set(mount[3].split(','))))
     require(state.exists(data/'.autosoft-encrypted'))
-    docker=json.loads(state.read('/etc/docker/daemon.json'));require(docker['data-root'] == str(data/'docker') and docker['log-driver'] == 'journald' and 'runsc' in docker['runtimes'])
+    docker=docker_record(state.read('/etc/docker/daemon.json'))
+    runtime={'path':'/usr/local/bin/runsc','runtimeArgs':['--platform=systrap']}
+    require(docker.get('data-root') == str(data/'docker') and docker.get('log-driver') == 'journald'
+            and docker.get('live-restore') is False and docker.get('runtimes') == {'runsc':runtime}
+            and all(k==k.casefold() or k.casefold() not in ('data-root','log-driver','live-restore','runtimes') for k in docker))
     require('root = "'+str(data/'containerd')+'"' in state.read('/etc/containerd/config.toml').decode())
     require(runner.run(['/usr/bin/docker','info','--format','{{.DockerRootDir}}'],30).decode().strip() == str(data/'docker'))
     require(runner.run(['/usr/bin/docker','info','--format','{{.LoggingDriver}}'],30).decode().strip() == 'journald')
-    require('runsc' in json.loads(runner.run(['/usr/bin/docker','info','--format','{{json .Runtimes}}'],30)))
+    live=docker_record(runner.run(['/usr/bin/docker','info','--format','{{json .Runtimes}}'],30)).get('runsc')
+    require(type(live) is dict and {k:v for k,v in live.items() if k!='status'}==runtime)
     for unit in ('docker.service','containerd.service'):
         require(runner.run(['/usr/bin/systemctl','is-active',unit],30).decode().strip() == 'active')
         expected=f'[Unit]\nRequiresMountsFor={data}\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\n[Service]\nExecStartPre=/bin/bash {final_root}/scripts/storage-guard.sh\n'
         require(state.read('/etc/systemd/system/'+unit+'.d/autosoft-storage.conf') == expected.encode())
+    require(runner.run(['/usr/bin/systemctl','is-active','docker.socket'],30).decode().strip() == 'active')
+    expected_socket=f'[Unit]\nRequiresMountsFor={data}\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\nConditionPathIsMountPoint={data}\n'
+    require(state.read('/etc/systemd/system/docker.socket.d/autosoft-storage.conf') == expected_socket.encode())
     builds_unit=runner.run(['/usr/bin/systemd-escape','--path','--suffix=mount',str(data/'runtime/builds')],30).decode().strip()
     require(re.fullmatch('[A-Za-z0-9_.\\\\-]+\\.mount',builds_unit) is not None)
     require(state.read('/etc/systemd/system/docker.service.d/autosoft-builds.conf') == f'[Unit]\nRequires={builds_unit}\nAfter={builds_unit}\n'.encode())
@@ -370,11 +459,12 @@ def measure(state,runner,request,final_root,held,*,output=None):
     installed=json.loads(state.read('/etc/autosoft/runtime-installed.json'));require(installed == {'version':request['runscVersion'],'archive_sha512':request['runscSha512']})
     archive=state.read(data/'company/work/gvisor.tar.zstd',128*1024**2);require(hashlib.sha512(archive).hexdigest() == request['runscSha512'])
     runtime=runner.run(['/usr/bin/python3','-I','-B','-c',RUNTIME_IDENTITY,str(data/'company/work/gvisor.tar.zstd'),request['runscSha512']],60)
-    binary_pins=json.loads(runtime);require(type(binary_pins) is dict and set(binary_pins) in (set(RUNTIME_PRIMARY_FILES),set(RUNTIME_PRIMARY_FILES+RUNTIME_SIDECAR_FILES),set(RUNTIME_PRIMARY_FILES+RUNTIME_CURRENT_SIDECAR_FILES))
+    binary_pins=json.loads(runtime);require(type(binary_pins) is dict and set(binary_pins) in (set(RUNTIME_PRIMARY_FILES),set(RUNTIME_PRIMARY_FILES+RUNTIME_SIDECAR_FILES),set(RUNTIME_PRIMARY_FILES+RUNTIME_CURRENT_SIDECAR_FILES),set(RUNTIME_PRIMARY_FILES+RUNTIME_NETGOFER_SIDECAR_FILES))
         and all(type(value) is str and re.fullmatch('[a-f0-9]{64}',value) is not None for value in binary_pins.values()))
     version=runner.run(['/usr/local/bin/runsc','--version'],30);require(version and len(version) <= 4096)
+    if version_validator is not None:version_validator(version)
     require('MaxRetentionSec=7day' in state.read('/etc/systemd/journald.conf.d/autosoft.conf').decode())
-    require(not any(line.split()[2] == 'swap' for line in state.read('/etc/fstab').decode().splitlines() if line.strip() and not line.lstrip().startswith('#') and len(line.split()) >= 3))
+    verify_boot_tables(state, request)
     require(runner.run(['/usr/sbin/swapon','--noheadings','--show'],30).strip() == b'')
     return {'scope':'FOUNDATION_ONLY','status':'effects-independently-confirmed','operationId':request['operationId'],
         'installationId':final['installation_id'],'releaseSha256':held.metadata['releaseSha256'],'treeSha256':output.recheck() if output is not None else inventory(state,final_root,held),
@@ -384,10 +474,11 @@ RUNTIME_PRIMARY_FILES = ('runsc', 'containerd-shim-runsc-v1')
 RUNTIME_SIDECAR_FILES = ('gvisor-bin/checkpointgofer', 'gvisor-bin/gvisor-sentry-prewarmer',
     'gvisor-bin/gvisor_sentry', 'gvisor-bin/runsc-fd-parking', 'gvisor-bin/runsc-metric-server')
 RUNTIME_CURRENT_SIDECAR_FILES = RUNTIME_SIDECAR_FILES + ('gvisor-bin/gvisor-proc-umounter',)
+RUNTIME_NETGOFER_SIDECAR_FILES = RUNTIME_CURRENT_SIDECAR_FILES + ('gvisor-bin/runsc-netgofer',)
 
 # The complete pinned archive determines whether this is a legacy two-file
 # release or one of the exact supported sidecar layouts. Never ignore a sidecar.
-RUNTIME_IDENTITY = 'PRIMARY='+repr(RUNTIME_PRIMARY_FILES)+'\nSIDECARS='+repr(RUNTIME_SIDECAR_FILES)+'\nCURRENT_SIDECARS='+repr(RUNTIME_CURRENT_SIDECAR_FILES)+'\n'+r'''
+RUNTIME_IDENTITY = 'PRIMARY='+repr(RUNTIME_PRIMARY_FILES)+'\nSIDECARS='+repr(RUNTIME_SIDECAR_FILES)+'\nCURRENT_SIDECARS='+repr(RUNTIME_CURRENT_SIDECAR_FILES)+'\nNETGOFER_SIDECARS='+repr(RUNTIME_NETGOFER_SIDECAR_FILES)+'\n'+r'''
 import contextlib,fcntl,hashlib,json,os,re,stat,subprocess,sys,tarfile
 KEYS=('st_dev','st_ino','st_mode','st_uid','st_gid','st_nlink','st_size','st_mtime_ns','st_ctime_ns')
 def identity(info):return tuple(getattr(info,key) for key in KEYS)
@@ -489,15 +580,15 @@ def verify_stream(stream,root='/usr/local/bin'):
   with tarfile.open(fileobj=bounded,mode='r|') as tar:
    for member in tar:
     name=member.name.removeprefix('./')
-    assert name not in seen and len(seen)<9 and not member.linkname and member.sparse is None
+    assert name not in seen and len(seen)<10 and not member.linkname and member.sparse is None
     assert member.mode==0o755
     seen.add(name);check()
     if name=='gvisor-bin':
      assert member.isdir() and member.size==0
      sidecar_fd=hold(root+'/gvisor-bin',root_fd,'gvisor-bin');sidecars=True
      continue
-    assert name in PRIMARY+CURRENT_SIDECARS and member.isfile() and 0<member.size<=256*1024**2
-    if name in CURRENT_SIDECARS:
+    assert name in PRIMARY+NETGOFER_SIDECARS and member.isfile() and 0<member.size<=256*1024**2
+    if name in NETGOFER_SIDECARS:
      if sidecar_fd is None:sidecar_fd=hold(root+'/gvisor-bin',root_fd,'gvisor-bin')
      sidecars=True;file_parent=sidecar_fd;basename=name.split('/')[1]
     else:file_parent=root_fd;basename=name
@@ -510,7 +601,8 @@ def verify_stream(stream,root='/usr/local/bin'):
     assert file_digest(file_parent,basename,member.size)==digest.hexdigest()
     rows[name]=digest.hexdigest();check()
   while bounded.read(65536):pass
-  companions=CURRENT_SIDECARS if set(rows)&(set(CURRENT_SIDECARS)-set(SIDECARS)) else SIDECARS
+  if set(rows)&(set(NETGOFER_SIDECARS)-set(CURRENT_SIDECARS)):companions=NETGOFER_SIDECARS
+  else:companions=CURRENT_SIDECARS if set(rows)&(set(CURRENT_SIDECARS)-set(SIDECARS)) else SIDECARS
   expected=set(PRIMARY+companions) if sidecars else set(PRIMARY)
   assert set(rows)==expected and seen==(expected|{'gvisor-bin'} if sidecars else expected)
   if sidecars:assert set(os.listdir(sidecar_fd))=={name.split('/')[1] for name in companions}
@@ -590,10 +682,18 @@ def completed_foundation(state, P, request, worker_sha, predecessor, full_sha, *
     names=state.names(session)
     basic=['complete','foundation.confirmed','foundation.intent','intent']
     require(names==basic or names==sorted(basic+['prerequisites.intent','prerequisites.confirmed']))
+    if PREREQUISITE_INPUTS is not None:require('prerequisites.intent' in names)
     manifest=b'';outcome=None
     for stage in ('foundation','prerequisites'):
         if stage+'.intent' not in names:continue
-        action=sha((('foundation-v1:'+request_sha+':'+worker_sha)if stage=='foundation'else 'prerequisites-v1:'+request_sha).encode())
+        if stage=='prerequisites' and PREREQUISITE_INPUTS is not None:
+            modules=load_trusted()
+            action=modules['company_prerequisite_inputs.py'].action(PREREQUISITE_INPUTS,
+                request_sha256=request_sha,worker_sha256=worker_sha,
+                expected_backend_sha256=TRUSTED_CODE['company_prerequisite_runtime.py']['sha256'],
+                prerequisites=modules['company_prerequisites.py'])
+        else:
+            action=sha((('foundation-v1:'+request_sha+':'+worker_sha)if stage=='foundation'else 'prerequisites-v1:'+request_sha).encode())
         require(record(session/(stage+'.intent'))==f'install-stage-v1\nsession={predecessor}\nstage={stage}\naction={action}\nclosed=true\n'.encode())
         confirmation=record(session/(stage+'.confirmed'))
         value=P.record(confirmation,'install-stage-confirmed-v1',('session','stage','action','outcome','independently_confirmed'))
@@ -636,9 +736,15 @@ def handoff_action(request, worker_sha, predecessor, full_sha, package_sha, snap
 
 
 class Worker:
-    def __init__(self,modules,state,runner,*,output_guard=persisted_output,host_catalogs=HOST_CATALOGS):
+    def __init__(self,modules,state,runner,*,output_guard=persisted_output,host_catalogs=HOST_CATALOGS,runtime_artifact=RUNTIME_ARTIFACT):
         self.modules,self.state,self.runner,self.output_guard=modules,state,runner,output_guard
         self.host_catalogs=host_catalogs
+        self.runtime_artifact=runtime_artifact
+    def runtime_version_arguments(self,request,package):
+        if self.runtime_artifact is None:return {}
+        A=self.modules['company_runtime_artifact.py']
+        return dict(version_validator=lambda output:A.verify_version(self.runtime_artifact,request,
+            observed_platform=package['platform'],output=output,now=int(time.time())))
     def verified_measurement(self, request, final_root, held, package, tools, check):
         """The original read-only verification, shared without its marker write."""
         H,S,M=(self.modules[name]for name in ('company_host_package_runtime.py','company_native_station.py','installer_materialize.py'))
@@ -646,7 +752,8 @@ class Worker:
         with self.output_guard(held,final_root,M) as output:
             output.recheck();retained=json.loads(self.state.read(evidence/'result.json'))
             current=H.readback(package,tools,station=S,runner=self.runner,check_authority=check,**engine_components(self.modules))
-            measured=versioned_result(measure(self.state,self.runner,request,final_root,held,output=output),current)
+            measured=versioned_result(measure(self.state,self.runner,request,final_root,held,output=output,
+                **self.runtime_version_arguments(request,package)),current)
             H.verify_evidence(retained.get('hostPackages'),package,tools,current=current,engine_native=self.modules.get('company_engine_native.py'))
             require(retained==measured);check();output.recheck()
         return measured
@@ -671,31 +778,61 @@ class Worker:
             require(completed_foundation(self.state,P,request,worker_sha,predecessor,full_sha,current_session=parent_input.session)==original)
         require(not UNKNOWN)
         return measured
-    def run(self,request,parent_input,*,verify=False):
+    def run(self,request,parent_input,*,verify=False,worker_sha256=None):
         request=validate(request,COMPANY_FINGERPRINT);stage_parent,final_parent,final_root,evidence=roots(request)
         P=self.modules['installer_parent.py'];V=self.modules['verify-release.py'];M=self.modules['installer_materialize.py']
         with P.hold_parent(parent_input) as parent, V.authenticated_deployment(request['bundleRoot'],request['keyPath'],COMPANY_FINGERPRINT,
-            expected_architecture='x86_64',source_root=request['sourceRoot']) as held:
+            expected_architecture='x86_64',source_root=request['sourceRoot']) as held, ExitStack() as runtime_inputs:
             require(held.metadata['releaseSha256'] == request['releaseSha256'])
             H,S,K=(self.modules[name] for name in ('company_host_package_runtime.py','company_native_station.py','company_host_packages.py'))
-            def check():require(not UNKNOWN and not S.UNRELEASED);parent.check();held.recheck()
+            artifact_check=lambda:None
+            def base_check():require(not UNKNOWN and not S.UNRELEASED);parent.check();held.recheck()
+            def check():base_check();artifact_check()
             package,tools=host_bindings(self.modules,self.host_catalogs)
             check()
+            company_v2=package.get('scope')=='COMPANY_ENGINE_EXECUTION_INPUTS_V2_ONLY'
+            if company_v2:
+                require(type(PREREQUISITE_INPUTS) is dict)
+                I,Q,R=(self.modules[name]for name in ('company_prerequisite_inputs.py','company_prerequisites.py','company_prerequisite_runtime.py'))
+                prerequisite_arguments=dict(request_sha256=sha(canonical(request)),worker_sha256=worker_sha256,
+                    expected_backend_sha256=TRUSTED_CODE['company_prerequisite_runtime.py']['sha256'],
+                    parent_input=parent_input,parent=parent,parent_module=P,prerequisites=Q)
+                # Verification follows package effects, so the baseline DB cannot
+                # still match. Its exact prior confirmation must remain held.
+                I.confirmed_record(PREREQUISITE_INPUTS,**prerequisite_arguments)
             if verify:
                 measured=self.verified_measurement(request,final_root,held,package,tools,check)
             else:
+                if self.runtime_artifact is not None:
+                    A=self.modules['company_runtime_artifact.py']
+                    artifact,artifact_check=runtime_inputs.enter_context(A.held_archive(self.runtime_artifact,request,
+                        observed_platform=package['platform'],station=S,check_authority=base_check))
                 for name in ('installation.intent.json','installation.json','installation.pending.json','storage.key'):
                     require(not self.state.exists(Path('/etc/autosoft')/name))
-                require(not self.state.exists(evidence) and not self.state.exists(final_root))
+                require(not self.state.exists(evidence) and not self.state.exists(final_root)
+                    and not self.state.exists(HOST_COMMAND))
+                host_bytes=host_command(held)
                 with package_inputs(self.modules,package,S,check) as (phase,append,recheck):
+                    command=phase_command(held,phase,stage_parent,final_root,request)
+                    if company_v2:
+                        proof=I.confirmed_current(PREREQUISITE_INPUTS,**prerequisite_arguments,
+                            runtime=R,station=S,platform_observer=H.held_platform)
+                        command=I.bind_phase(command,proof,prerequisites=Q)
+                    recheck();check()
                     self.state.mkdir(evidence);self.state.write(evidence/'intent.json',canonical(request));check()
-                    self.runner.run(append(phase_command(held,phase,stage_parent,final_root,request)),1800)
+                    self.runner.run(append(command),1800)
                     recheck();check()
                 installed=H.readback(package,tools,station=S,runner=self.runner,check_authority=check,**engine_components(self.modules))
                 with M.materialized_deployment(held,stage_parent,'install-'+request['operationId']) as staged:
                     staged.recheck();check()
+                    # Check the held inputs again before enabling the host command.
+                    require(host_bytes==host_command(held))
+                    self.state.write(HOST_COMMAND,host_bytes)
+                    verify_host_command(self.state,held);staged.recheck();check()
                     self.runner.run(phase_command(held,'storage',staged.root,final_root,request),900);staged.recheck();check()
-                    self.runner.run(phase_command(held,'prepare',staged.root,final_root,request),600);staged.recheck();check()
+                    prepare=phase_command(held,'prepare',staged.root,final_root,request)
+                    if self.runtime_artifact is not None:prepare=A.bind_phase(prepare,artifact)
+                    self.runner.run(prepare,600,**({'sealed_input':artifact['sealedFd']}if self.runtime_artifact is not None else{}));staged.recheck();check()
                     # prepare completes every DATA direct-child creation before this stricter guard.
                     with M.materialized_deployment(held,final_parent,'install-'+request['operationId']) as final:
                         final.recheck();check()
@@ -703,7 +840,8 @@ class Worker:
                         with self.output_guard(held,final_root,M) as output:
                             output.recheck();current=H.readback(package,tools,station=S,runner=self.runner,check_authority=check,**engine_components(self.modules))
                             require(current==installed)
-                            measured=versioned_result(measure(self.state,self.runner,request,final_root,held,output=output),current)
+                            measured=versioned_result(measure(self.state,self.runner,request,final_root,held,output=output,
+                                **self.runtime_version_arguments(request,package)),current)
                             output.recheck();final.recheck();check()
                     staged.recheck();check()
                 check();self.state.write(evidence/'result.json',canonical(measured));check()
@@ -716,12 +854,31 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     choice=parser.add_mutually_exclusive_group(required=True);choice.add_argument('--foundation-only',action='store_true');choice.add_argument('--verify',action='store_true');choice.add_argument('--describe',action='store_true')
     choice.add_argument('--handoff-action',action='store_true');choice.add_argument('--inspect-completed',action='store_true')
+    choice.add_argument('--prerequisite-action',action='store_true');choice.add_argument('--prerequisite-readback',action='store_true')
+    parser.add_argument('--prerequisite-digest',action='store_true')
     parser.add_argument('--predecessor');parser.add_argument('--full-request-sha');parser.add_argument('--guided-package-sha')
     parser.add_argument('--request',required=True);parser.add_argument('--worker-sha',required=True);parser.add_argument('--parent',nargs=7)
-    args=parser.parse_args(argv);state=NativeState()
+    args=parser.parse_args(argv);require(not args.prerequisite_digest or args.prerequisite_readback);state=NativeState()
     require(type(args.worker_sha) is str and re.fullmatch('[a-f0-9]{64}',args.worker_sha) is not None and sha(state.read(Path(__file__),524288)) == args.worker_sha)
     raw=state.read(path(args.request),4096);request=validate(json.loads(raw),COMPANY_FINGERPRINT);require(canonical(request) == raw)
     modules=load_trusted()
+    if args.prerequisite_action or args.prerequisite_readback:
+        require(args.predecessor is None and args.full_request_sha is None and args.guided_package_sha is None)
+        require(type(PREREQUISITE_INPUTS) is dict)
+        I,P,R=(modules[name]for name in ('company_prerequisite_inputs.py','company_prerequisites.py','company_prerequisite_runtime.py'))
+        backend=TRUSTED_CODE['company_prerequisite_runtime.py']['sha256']
+        arguments=dict(request_sha256=sha(raw),worker_sha256=args.worker_sha,expected_backend_sha256=backend,prerequisites=P)
+        if args.prerequisite_action:
+            require(args.parent is None)
+            print(I.action(PREREQUISITE_INPUTS,**arguments));return
+        parent_module=modules['installer_parent.py'];parent=parent_module.ParentInput.from_argv(args.parent)
+        result=I.readback(PREREQUISITE_INPUTS,**arguments,parent_input=parent,parent_module=parent_module,
+            runtime=R,station=modules['company_native_station.py'],
+            platform_observer=modules['company_host_package_runtime.py'].held_platform)
+        # This entry has no completion-marker or installation-lock confirmation write.
+        if args.prerequisite_digest:print(sha(canonical(result)))
+        else:sys.stdout.write(canonical(result).decode('ascii'))
+        return
     if args.handoff_action or args.inspect_completed:
         require(args.predecessor is not None and args.full_request_sha is not None and args.guided_package_sha is not None)
         P=modules['installer_parent.py']
@@ -743,7 +900,7 @@ def main(argv=None):
     # Quiet fixed ancestors prepared before either materializer. No chmod/adoption.
     for p in (BASE,BASE/'bootstrap',BASE/'incoming',BASE/'staging',BASE/'evidence'):
         info=state.protected(p,True);require(stat.S_IMODE(info.st_mode) == 0o700)
-    result=Worker(modules,state,NativeRunner()).run(request,parent,verify=args.verify)
+    result=Worker(modules,state,NativeRunner()).run(request,parent,verify=args.verify,worker_sha256=args.worker_sha)
     print(sha(canonical(result)))
 
 if __name__ == '__main__':

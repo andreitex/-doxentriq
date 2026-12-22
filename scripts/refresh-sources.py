@@ -29,7 +29,9 @@ def github_tag(repository, prefix="v"):
     return tag
 
 
-def sources():
+def sources(*, profile="full"):
+    if profile not in ("core", "full"):
+        raise ValueError("Unknown monitoring profile")
     return {
         "mysql": "docker.io/library/mysql:" + official_tag("mysql", r"8\.4\.\d+"),
         "redis": "docker.io/library/redis:" + official_tag("redis", r"8\.\d+\.\d+"),
@@ -42,14 +44,22 @@ def sources():
         "lego": "docker.io/goacme/lego:" + github_tag("go-acme/lego"),
         "prometheus": "docker.io/prom/prometheus:" + github_tag("prometheus/prometheus"),
         "loki": "docker.io/grafana/loki:" + github_tag("grafana/loki").removeprefix("v"),
-        "grafana": "docker.io/grafana/grafana:" + github_tag("grafana/grafana").removeprefix("v"),
+        **({"grafana": "docker.io/grafana/grafana:" + github_tag("grafana/grafana").removeprefix("v")}
+           if profile == "full" else {}),
         "otel": "docker.io/otel/opentelemetry-collector-contrib:" + github_tag("open-telemetry/opentelemetry-collector-releases").removeprefix("v"),
         "trivy": "docker.io/aquasec/trivy:" + github_tag("aquasecurity/trivy").removeprefix("v"),
     }
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", required=True, type=Path)
-    args = parser.parse_args()
-    args.output.write_text(json.dumps(sources(), indent=2) + "\n")
+    parser.add_argument("--profile", choices=("full","core"), action="append")
+    args = parser.parse_args(argv)
+    if args.profile and len(args.profile) != 1:
+        parser.error("Supply --profile only once")
+    args.output.write_text(json.dumps(sources(profile=args.profile[0] if args.profile else "full"), indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

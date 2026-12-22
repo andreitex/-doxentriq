@@ -8,6 +8,7 @@ journals. Failed or interrupted outputs stay in place for reconciliation.
 """
 import hashlib
 import json
+import math
 import os
 import getpass
 from pathlib import Path
@@ -58,26 +59,64 @@ def collect_answers():
     This function performs no filesystem writes and accepts no callback/code.
     """
     answers = {}
-    def ask(label, default='', sensitive=False):
-        prompt = label + (' [' + default + ']' if default else '') + ': '
-        with warnings.catch_warnings():
-            warnings.simplefilter('error', getpass.GetPassWarning)
-            value = (getpass.getpass(prompt) if sensitive else input(prompt)).strip()
-        value = value if value else default
-        require(len(value) <= 16384 and '\0' not in value)
-        answers[label] = value
-        return value
-    ask('Administrative HTTPS URL')
-    apps = ask('Applications HTTPS base URL')
+    def ask(label, default='', sensitive=False, *, validate=None, help_text=''):
+        prompt = label + (' [' + default + ']' if default and not sensitive else '') + ': '
+        while True:
+            # EOF, interruption and an unavailable protected terminal still stop
+            # collection. Only an invalid answer is retried, before host effects.
+            with warnings.catch_warnings():
+                warnings.simplefilter('error', getpass.GetPassWarning)
+                value = (getpass.getpass(prompt) if sensitive else input(prompt)).strip()
+            value = value if value else default
+            if len(value) > 16384 or any(ord(character) < 32 or ord(character) == 127 for character in value):
+                print('Enter at most 16384 characters without control characters. Please try again.')
+                continue
+            if validate is not None and not validate(value):
+                # Never echo supplied values or validation exceptions: a pasted
+                # URL can contain a credential even in a non-secret field.
+                print(help_text + ' Please try again.')
+                continue
+            answers[label] = value
+            return value
+    origins = set()
+    def distinct_origin(value):
+        try:
+            parsed = urllib.parse.urlsplit(value)
+            if (parsed.scheme != 'https' or not parsed.hostname
+                    or re.fullmatch('[A-Za-z0-9.-]+', parsed.hostname) is None
+                    or parsed.username is not None or parsed.password is not None
+                    or parsed.path not in ('', '/') or parsed.query or parsed.fragment
+                    or parsed.port is not None and not 1 <= parsed.port <= 65535):
+                return False
+            identity = (parsed.hostname.lower(), parsed.port or 443)
+        except ValueError:
+            return False
+        if identity in origins:
+            return False
+        origins.add(identity)
+        return True
+    origin_help = ('Use a distinct HTTPS URL such as https://admin.example.com, '
+                   'with an optional port and no path, query or credentials.')
+    def positive_budget(value):
+        try:
+            amount = float(value)
+            return math.isfinite(amount) and amount > 0
+        except (ValueError, OverflowError):
+            return False
+    ask('Administrative HTTPS URL', validate=distinct_origin, help_text=origin_help)
+    apps = ask('Applications HTTPS base URL', validate=distinct_origin, help_text=origin_help)
     hostname = urllib.parse.urlsplit(apps).hostname
     require(type(hostname) is str)
-    ask('Identity HTTPS URL', 'https://auth.' + hostname)
-    mode = ask('Certificate mode: selfsigned/route53/gcloud/cpanel', 'selfsigned')
-    require(mode in ('selfsigned', 'route53', 'gcloud', 'cpanel'))
-    sso = ask('SSO providers: none/microsoft/google/both', 'none')
-    require(sso in ('none', 'microsoft', 'google', 'both'))
-    ask('Per-job API spending limit USD', '10')
-    ask('Monthly API spending limit USD', '200')
+    ask('Identity HTTPS URL', 'https://auth.' + hostname, validate=distinct_origin, help_text=origin_help)
+    mode = ask('Certificate mode: selfsigned/route53/gcloud/cpanel', 'selfsigned',
+               validate=lambda value: value in ('selfsigned', 'route53', 'gcloud', 'cpanel'),
+               help_text='Choose selfsigned, route53, gcloud or cpanel.')
+    sso = ask('SSO providers: none/microsoft/google/both', 'none',
+              validate=lambda value: value in ('none', 'microsoft', 'google', 'both'),
+              help_text='Choose none, microsoft, google or both.')
+    for label, default in (('Per-job API spending limit USD', '10'), ('Monthly API spending limit USD', '200')):
+        ask(label, default, validate=positive_budget,
+            help_text='Enter a finite USD amount greater than zero, such as 10 or 2.50.')
     if mode != 'selfsigned': ask('ACME certificate contact email')
     ask('Optional off-VM mounted backup directory (local backups always retained 30 days)')
     ask('Unused private IPv4 pool for application networks (CIDR /16 through /24; confirm with your network administrator)')
@@ -88,8 +127,12 @@ def collect_answers():
         ask('SMTP password (optional for relay)', sensitive=True)
     if sso in ('microsoft', 'both'): ask('Microsoft tenant UUID')
     if sso in ('google', 'both'): ask('Allowed Google Workspace domain')
-    ask('OpenAI API key (optional)', sensitive=True)
-    ask('Anthropic API key (optional)', sensitive=True)
+    while True:
+        openai = ask('OpenAI API key (optional)', sensitive=True)
+        anthropic = ask('Anthropic API key (optional)', sensitive=True)
+        if openai or anthropic:
+            break
+        print('At least one model API key is required. Enter an OpenAI or Anthropic key to continue.')
     ask('Company-approved model catalog JSON path')
     if ask('Company image registry hostname requiring login (optional)'):
         ask('Company registry username'); ask('Company registry password/token', sensitive=True)

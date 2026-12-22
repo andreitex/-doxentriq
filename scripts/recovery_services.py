@@ -69,6 +69,9 @@ def _output(args, maximum=2 * 1024**2, stdin=None, scratch=None):
     return value.decode('utf-8')
 
 
+_REDIS_START = 'umask 077 && exec /usr/local/bin/redis-server /run/restore/redis.conf'
+
+
 def clone_command(service, image, candidate, inputs, name):
     if service not in {'redis', 'rabbitmq'} or not PIN.fullmatch(image) or not NAME.fullmatch('/' + name) or not name.endswith('-' + service):
         raise ValueError('Exact fixed recovery service/image/name required')
@@ -89,7 +92,9 @@ def clone_command(service, image, candidate, inputs, name):
     if service == 'rabbitmq':
         command += ['--hostname=rabbitmq', '--env', 'RABBITMQ_NODENAME=rabbit@rabbitmq',
                     '--env', 'HOME=/var/lib/rabbitmq']
-    return command + [image] + (['redis-server', config] if service == 'redis' else ['rabbitmq-server'])
+    if service == 'redis':
+        return command + ['--entrypoint', '/bin/sh', image, '-ec', _REDIS_START]
+    return command + [image, 'rabbitmq-server']
 
 
 def validate_clone(value, identifier, service, image, image_id, candidate, inputs, running=True):
@@ -120,7 +125,10 @@ def validate_clone(value, identifier, service, image, image_id, candidate, input
         if destination in seen or destination not in expected or mount.get('Type') != 'bind' or (mount.get('Source'), mount.get('RW')) != expected[destination]:
             raise ValueError('Cold-recovery bind is outside the independently extracted store')
         seen.add(destination)
-    expected_cmd = ['redis-server', config_target] if service == 'redis' else ['rabbitmq-server']
+    if service == 'redis' and (config.get('Entrypoint') != ['/bin/sh'] or value.get('Path') != '/bin/sh'
+                               or value.get('Args') != ['-ec', _REDIS_START]):
+        raise ValueError('Cold-recovery Redis entrypoint differs from the approved launcher')
+    expected_cmd = ['-ec', _REDIS_START] if service == 'redis' else ['rabbitmq-server']
     if config.get('Cmd') != expected_cmd:
         raise ValueError('Cold-recovery command differs from the fixed native operation')
     if service == 'rabbitmq' and (config.get('Hostname') != 'rabbitmq' or 'RABBITMQ_NODENAME=rabbit@rabbitmq' not in config.get('Env', [])):
@@ -141,6 +149,12 @@ def _redis_evidence(identifier, candidate, scratch):
         raise ValueError('Redis persistence did not load cleanly')
     if _output(base + ['PING'], stdin=(password + '\n').encode(), scratch=scratch).strip() != 'PONG':
         raise ValueError('Redis native authenticated read check failed')
+    # The pinned redis-cli prints the raw section with its original CRLF.
+    # As in owner_service_health, only the server's own Vector Sets is expected.
+    builtin = ('# Modules\r\nmodule:name=vectorset,ver=1,api=1,filters=0,usedby=[],using=[],'
+               'options=[handle-io-errors|handle-repl-async-load]\r\n')
+    if _output(base + ['INFO', 'modules'], stdin=(password + '\n').encode(), scratch=scratch) != builtin:
+        raise ValueError('Unexpected modules in Redis recovery')
     acl = _output(base + ['ACL', 'LIST'], stdin=(password + '\n').encode(), scratch=scratch)
     # Store only a digest and count; ACL entries contain authentication hashes.
     users = sorted(line for line in acl.splitlines() if line.startswith('user '))

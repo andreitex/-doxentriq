@@ -1,6 +1,6 @@
 # Project and third-party licensing
 
-AutoSoft source is licensed under [Apache-2.0](../LICENSE), selected by the
+Doxentriq source is licensed under [Apache-2.0](../LICENSE), selected by the
 project owner. The license file preserves the existing repository copy of the
 standard license text from its original Git blob, verified against the
 [Apache Software Foundation text](https://www.apache.org/licenses/LICENSE-2.0.txt)
@@ -16,20 +16,21 @@ layers. Customer data and private generated applications are also excluded.
 ## Source dependency inventory
 
 The [locked dependency inventory](dependency-license-inventory.json) records
-package/version/license metadata and exact lock hashes reviewed on November 5,
-2026. Counts include optional platform packages and multiple installed versions;
-they are not counts of unique package names.
+package, version and license metadata. The npm lock hashes and package counts
+were updated on December 22, 2026. The Go review dates from November 5, 2026.
+Counts include optional platform packages and multiple installed versions.
 
 | Declared npm license | Platform lock instances | DMS lock instances |
 |---|---:|---:|
-| MIT | 223 | 68 |
+| MIT | 228 | 73 |
+| 0BSD | 1 | 1 |
 | Apache-2.0 | 27 | 2 |
 | ISC | 9 | 2 |
 | BSD-3-Clause | 5 | 1 |
 | BSD-2-Clause | 1 | 0 |
 | BlueOak-1.0.0 | 6 | 0 |
 | MPL-2.0 | 12 | 12 |
-| **Total** | **283** | **85** |
+| **Total** | **289** | **91** |
 
 Every npm instance in these two locks has a declared license. This metadata
 review does not independently prove upstream ownership or the completeness of
@@ -45,6 +46,23 @@ also supplies a `NOTICE` file. Keep those files with any redistribution that
 requires them; do not replace them with this summary.
 
 ## Before distributing built releases
+
+The upstream tags currently referenced in `deploy/images.sources.json` include
+components with licenses other than Apache-2.0. These upstream license texts were
+checked on December 1, 2026:
+
+| Component tag | Upstream project license |
+|---|---|
+| Redis 8.10.2 | A choice of RSALv2, SSPLv1 or AGPLv3; see the [exact-tag license](https://github.com/redis/redis/blob/8.10.2/LICENSE.txt). |
+| Grafana 13.2.3 | AGPLv3; see the [exact-tag license](https://github.com/grafana/grafana/blob/v13.2.3/LICENSE). |
+| Loki 3.7.8 | AGPLv3; see the [exact-tag license](https://github.com/grafana/loki/blob/v3.7.8/LICENSE). |
+
+Record the selected terms for multi-licensed components in the release evidence.
+This table describes the named upstream projects; it does not qualify the
+contents, plugins, base packages or redistribution materials of an OCI image.
+Keep the exact image digest, notices and corresponding source materials together
+in the distribution review. The platform's Apache-2.0 license does not make every
+bundled component Apache-2.0.
 
 For each exact binary, browser bundle or image release:
 

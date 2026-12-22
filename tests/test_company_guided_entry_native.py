@@ -8,13 +8,26 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
+import tempfile
 import unittest
 import uuid
 
 ROOT=Path(__file__).resolve().parents[1]
 ENV=dict(PATH='/usr/sbin:/usr/bin:/sbin:/bin',LANG='C',LC_ALL='C',HOME='/',TZ='UTC')
+
+
+def fixture_root(root):
+    """Allow protected /srv or /root scratch trees, never links or writable ancestry."""
+    root=Path(root)
+    assert root.is_absolute()and len(root.parts)>=3 and root.parts[1]in('srv','root')and root.resolve()==root
+    for path in(root,*root.parents):
+        info=path.lstat()
+        assert stat.S_ISDIR(info.st_mode)and info.st_uid==info.st_gid==0 and not stat.S_IMODE(info.st_mode)&0o022
+    assert stat.S_IMODE(root.lstat().st_mode)==0o700
+    return root
 
 def load(name,relative):
     spec=importlib.util.spec_from_file_location(name,ROOT/relative);m=importlib.util.module_from_spec(spec)
@@ -77,7 +90,7 @@ def fixture(mode,case):
     case=Path(case)
     assert sys.platform=='linux'and os.geteuid()==os.getegid()==0
     assert os.stat('/proc/self/ns/mnt').st_ino!=os.stat('/proc/1/ns/mnt').st_ino
-    assert case.parent==Path(os.environ['DOXENTRIQ_NATIVE_TEST_ROOT'])and case.resolve()==case
+    assert case.parent==fixture_root(os.environ['DOXENTRIQ_NATIVE_TEST_ROOT'])and case.resolve()==case
     for name in('etc','opt'):
         child=case/name;child.mkdir(mode=0o700)
         subprocess.run(['/usr/bin/mount','--bind',str(child),'/'+name],check=True,timeout=10)
@@ -134,8 +147,7 @@ def fixture(mode,case):
 @unittest.skipUnless(sys.platform=='linux'and getattr(os,'geteuid',lambda:-1)()==0,'Linux root private namespaces required')
 class NativeGuided(unittest.TestCase):
     def case(self,mode):
-        root=Path(os.environ['DOXENTRIQ_NATIVE_TEST_ROOT']);st=root.lstat()
-        self.assertTrue(root.resolve()==root and str(root).startswith('/srv/')and st.st_uid==st.st_gid==0 and st.st_mode&0o777==0o700)
+        root=fixture_root(os.environ['DOXENTRIQ_NATIVE_TEST_ROOT'])
         case=root/uuid.uuid4().hex;case.mkdir(mode=0o700)
         done=subprocess.run(['/usr/bin/unshare','--mount','--propagation','private','/usr/bin/python3','-I','-B',__file__,'--fixture',mode,str(case)],capture_output=True,timeout=660)
         self.assertEqual(done.returncode,0,done.stderr.decode());r=json.loads((case/'report.json').read_bytes())
@@ -169,6 +181,31 @@ class NativeGuided(unittest.TestCase):
         self.assertFalse(r['foundationExists']);self.assertIn('automatic foundation replay is unavailable',r['stdout'])
         self.assertIn('guided_existing_work_preserved_no_replay',r['stderr'])
     def test_full_installation_mode_stays_refused_without_child(self):self.assertEqual(self.case('unsupported-full')['sessions'],0)
+
+
+@unittest.skipUnless(sys.platform=='linux'and getattr(os,'geteuid',lambda:-1)()==0,'Linux protected scratch fixtures required')
+class NativeFixtureRoot(unittest.TestCase):
+    def temporary(self):return tempfile.TemporaryDirectory(dir=fixture_root(os.environ['DOXENTRIQ_NATIVE_TEST_ROOT']))
+    def test_protected_root_scratch_is_allowed(self):
+        with self.temporary()as path:self.assertEqual(fixture_root(path),Path(path))
+    def test_unprotected_top_level_is_refused(self):
+        with self.assertRaises(AssertionError):fixture_root('/tmp')
+    def test_fixture_symlink_is_refused(self):
+        with self.temporary()as path:
+            root=Path(path);(root/'real').mkdir(mode=0o700);(root/'alias').symlink_to('real',target_is_directory=True)
+            with self.assertRaises(AssertionError):fixture_root(root/'alias')
+    def test_writable_fixture_is_refused(self):
+        with self.temporary()as path:
+            root=Path(path);root.chmod(0o722)
+            try:
+                with self.assertRaises(AssertionError):fixture_root(root)
+            finally:root.chmod(0o700)
+    def test_writable_ancestor_is_refused(self):
+        with self.temporary()as path:
+            root=Path(path);child=root/'case';child.mkdir(mode=0o700);root.chmod(0o722)
+            try:
+                with self.assertRaises(AssertionError):fixture_root(child)
+            finally:root.chmod(0o700)
 
 if __name__=='__main__':
     if len(sys.argv)==4 and sys.argv[1]=='--fixture':fixture(sys.argv[2],sys.argv[3])

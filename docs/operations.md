@@ -1,10 +1,30 @@
 # Installation and maintenance
 
-Install one customer per VM. Minimum resources are 4 vCPU and 16 GiB RAM; the recommended production allocation is 8 vCPU and 32 GiB RAM. Reserve sufficient capacity for the preallocated encrypted volume, retained images/releases, workspaces, documents, telemetry and recovery points. Initially the acceptance matrix is amd64 Debian 12/13 and Rocky Linux 9/10.
+**Development preview for IT.** For a disposable lab VM, start with
+`docs/setup-vm.md`. The community wizard can prepare encrypted storage,
+start Docker and containerd, and stage private service files and directories.
+It stops before platform startup, owner sign-in and scheduled maintenance.
+The company path requires a separately authenticated bootstrap, a signed
+release, a trusted key fingerprint, an image lock, a runtime manifest and
+a qualified model catalog.
+Running `scripts/install.sh` from a checkout alone cannot install the platform.
 
-The company must distribute a reviewed signed release, its public-key trust fingerprint, immutable image lock, runtime manifest and qualified model catalog. Run the installer from a reviewed checkout as root. It installs required host packages and checks existing state. It formats only a newly created LUKS backing file and refuses overwrite or automatic filesystem conversion. Do not bypass the encrypted-storage guard when troubleshooting Docker startup.
+## Planning and post-activation procedures
 
-DNS must resolve the administration URL, the apps portal, the identity hostname, and application/preview subdomains to the VM. DNS certificate modes are Route53, Google Cloud DNS and cPanel/WHM. Private-CA mode requires installing the exported public CA into client trust stores; never export the CA private key to ordinary users. Provider credentials enter protected setup forms/files and must not be pasted into chat.
+The following procedures assume a separately activated installation. Check
+the installed CLI, enabled schedules and recovery evidence before relying on
+them. Keep the encrypted-storage guard in place when troubleshooting Docker.
+
+Plan one VM per customer with at least 4 vCPU and 16 GiB RAM. The production
+target is 8 vCPU and 32 GiB RAM. Include the preallocated encrypted volume,
+retained images and releases, workspaces, documents, telemetry and recovery
+points in the storage budget.
+
+For browser access, route the admin, portal, identity and app or preview
+hostnames to the gateway. DNS certificate options are Route53, Google Cloud
+DNS and cPanel/WHM. For private HTTPS, verify the exported public CA fingerprint
+before trusting it on clients. Keep the CA private key on the protected VM.
+Enter credentials only through protected forms or files, never in chat.
 
 On a fresh installation the owner must change the generated initial password, enroll TOTP and save the one-use recovery codes separately from the VM. Enrollment itself does not attest MFA: use the displayed fresh sign-in link and authenticate with the password plus TOTP or the requested recovery code before entering administration. Audited host MFA recovery revokes both enrolled methods and requires new enrollment; already issued access tokens can remain valid until their five-minute expiry. See [identity guidance](identity.md). SSO identity groups and API consent are separate configuration: a Google login does not grant Directory API access; Microsoft overage handling requires actual authorized group resolution. Missing group evidence must deny permissions.
 

@@ -6,13 +6,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import secrets
 import shutil
 import stat
 import subprocess
 import sys
-import tarfile
+import time
 import urllib.parse
 import uuid
 
@@ -82,6 +83,7 @@ def create_storage_identity(data, root, storage, capacity, *, host_directory=Pat
     files = files or _identity.C.NativeFiles()
     _identity.C.require(not os.path.lexists(Path(host_directory) / 'installation.storage-receipt.json'),
                         'Existing retained storage evidence requires company review')
+    _boot_tables(data, storage, Path(host_directory).parent, files)
     value = _identity.create_intent(host_directory, str(data), str(root), str(storage), capacity,
                                     files=files, exists=exists, uuid_factory=uuid_factory)
     _identity.C.require(_identity.read_intent(host_directory, files=files) == value)
@@ -181,7 +183,102 @@ def finish_storage_receipt(value, *, host_directory=Path('/etc/autosoft'), files
     _identity.C.require(verify_storage_final(value, host_directory=host_directory, files=files))
 
 
-def initialize_storage(_data, _root, *, host_directory=Path('/etc/autosoft'), files=None):
+def _read_boot_table(path, files):
+    if not os.path.lexists(path):
+        return None, b''
+    before = files.protected(path)
+    _identity.C.require(before.st_size <= 131072, 'Boot table exceeds the verification limit')
+    fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0))
+    try:
+        files.compare_opened(before, files.descriptor(fd))
+        raw = os.read(fd, 131073)
+        files.compare_opened(before, files.descriptor(fd))
+        _identity.C.require(len(raw) == before.st_size and _identity.C.identity(files.protected(path)) == _identity.C.identity(before))
+        return before, raw
+    finally:
+        os.close(fd)
+
+
+def _boot_tables(data, storage, directory, files, *, apply=False, approved_baseline=None):
+    """Preflight both tables before allocation. Only append absent, unambiguous records."""
+    files.require_root()
+    files.protected(directory, directory=True)
+    plans = []
+    # Keep host recovery reachable without console input. Both records must
+    # tolerate a locked disk. Platform units still require the mount explicitly.
+    for name, line in (
+        ('crypttab', f'autosoft-data {storage} /etc/autosoft/storage.key luks,nofail,headless=yes,tries=1'),
+        ('fstab', f'/dev/mapper/autosoft-data {data} xfs defaults,prjquota,nosuid,nodev,nofail,x-systemd.device-timeout=60s 0 0'),
+    ):
+        path = directory / name
+        before, raw = _read_boot_table(path, files)
+        text = raw.decode().replace('\r\n', '\n')
+        # The later swap-disable pass uses splitlines(). Refuse ambiguous
+        # separators that could activate a second record during that pass.
+        _identity.C.require(not re.search(r'[\0\v\f\r\x1c-\x1e\x85\u2028\u2029]', text), 'Invalid boot table')
+        source, target = line.split()[:2]
+        matched = []
+        for entry in text.split('\n'):
+            parts = entry.split()
+            if not parts or parts[0].startswith('#'):
+                continue
+            # Compare normalized names for collisions, but accept only the literal record.
+            names = [posixpath.normpath(re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), p)).replace('//', '/')
+                     for p in parts[:2]]
+            if names[0] == source or names[1:] == [target]:
+                matched.append(entry)
+        _identity.C.require(not matched or matched == [line],
+                            f'Conflicting {name} entries for encrypted storage; nothing was overwritten')
+        extra = b'' if matched else (b'\n' if raw and not raw.endswith(b'\n') else b'') + line.encode() + b'\n'
+        _identity.C.require(len(raw) + len(extra) <= 131072, 'Boot table would exceed the verification limit')
+        plans.append((path, before, raw, extra))
+    if approved_baseline is not None:
+        # An owner-approved plan binds both original files, including absence,
+        # and both exact additions. Never rebase a proposal after formatting.
+        current = {}
+        observed = {}
+        for path, before, raw, extra in plans:
+            identity = _identity.C.identity(before) if before is not None else None
+            current[path] = (identity, raw)
+            observed[path.name] = dict(beforeIdentity=list(identity) if identity is not None else None,
+                                       beforeSha256=hashlib.sha256(raw).hexdigest(),
+                                       append=extra.decode('ascii'), afterSha256=hashlib.sha256(raw + extra).hexdigest())
+        _identity.C.require(type(approved_baseline) is dict and
+                            _identity.C.canonical(approved_baseline) == _identity.C.canonical(observed),
+                            'Boot tables differ from the approved storage plan')
+    if not apply:
+        return
+    for path, before, raw, extra in plans:
+        if not extra:
+            continue
+        if approved_baseline is not None:
+            # Before either append check both tables, including the first
+            # completed append when preparing to write the second one.
+            for other, expected in current.items():
+                info, content = _read_boot_table(other, files)
+                identity = _identity.C.identity(info) if info is not None else None
+                _identity.C.require((identity, content) == expected, 'Boot tables changed before append')
+        flags = os.O_WRONLY | os.O_APPEND | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0)
+        if before is None:
+            flags |= os.O_CREAT | os.O_EXCL
+        fd = os.open(path, flags, 0o600)
+        try:
+            files.compare_opened(before or files.protected(path), files.descriptor(fd))
+            _identity.C.require(os.write(fd, extra) == len(extra), 'Incomplete boot table append; inspection required')
+            os.fsync(fd)
+            if approved_baseline is not None:
+                current[path] = (_identity.C.identity(files.descriptor(fd)), raw + extra)
+        finally:
+            os.close(fd)
+    files.sync_directory(directory)
+    for path, before, raw, extra in plans:
+        after, observed = _read_boot_table(path, files)
+        _identity.C.require(observed == raw + extra and (before is None or
+                            _identity.C.identity(before)[:6] == _identity.C.identity(after)[:6]),
+                            'Boot table changed; inspection required before continuing')
+
+
+def initialize_storage(_data, _root, *, host_directory=Path('/etc/autosoft'), files=None, approved_baseline=None):
     """Finish only a root-recorded new-file transaction; never reformat a filesystem."""
     files = files or _identity.C.NativeFiles()
     host_directory = Path(host_directory)
@@ -211,26 +308,31 @@ def initialize_storage(_data, _root, *, host_directory=Path('/etc/autosoft'), fi
     if subprocess.run(['mountpoint','-q',str(data)]).returncode:
         if data.exists() and any(data.iterdir()):
             raise ValueError('Mount directory has existing files; refusing to hide them')
-        data.mkdir(parents=True,exist_ok=True)
+        if approved_baseline is None:
+            data.mkdir(parents=True,exist_ok=True)
+        else:
+            # Fresh owner setup requires an exclusive mountpoint and a
+            # durable parent entry before hiding that directory with XFS.
+            files.mkdir(data)
         subprocess.run(['mount','-o','prjquota,nosuid,nodev','/dev/mapper/autosoft-data',str(data)],check=True)
     if Path(subprocess.check_output(['findmnt','-n','-o','SOURCE','--target',str(data)],text=True).strip()).resolve() != Path('/dev/mapper/autosoft-data').resolve():
         raise ValueError('Unexpected mount mapping')
     os.chmod(data,0o700)
-    (data/'.autosoft-encrypted').touch()
-    boot_entries=[]
-    for path,line,identity in (('/etc/crypttab',f'autosoft-data {storage} /etc/autosoft/storage.key luks','autosoft-data'),('/etc/fstab',f'/dev/mapper/autosoft-data {data} xfs defaults,prjquota,nosuid,nodev 0 0','/dev/mapper/autosoft-data')):
-        target=Path(path)
-        existing=target.read_text() if target.exists() else ''
-        configured=[entry for entry in existing.splitlines() if entry.split() and entry.split()[0]==identity]
-        if configured and configured != [line]:
-            raise ValueError('Existing boot mount configuration conflicts; not overwritten')
-        boot_entries.append((target,line,configured))
-    for target,line,configured in boot_entries:
-        if not configured:
-            with target.open('a') as handle:
-                handle.write(line+'\n')
-                handle.flush()
-                os.fsync(handle.fileno())
+    if approved_baseline is None:
+        (data/'.autosoft-encrypted').touch()
+        _boot_tables(data, storage, host_directory.parent, files, apply=True)
+    else:
+        # Host-side checkpoints cannot make an unflushed marker on another
+        # filesystem durable. Finish that write before touching boot tables.
+        marker = data / '.autosoft-encrypted'
+        fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        try:
+            files.compare_opened(files.protected(marker, private=True), files.descriptor(fd))
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        files.sync_directory(data)
+        _boot_tables(data, storage, host_directory.parent, files, apply=True, approved_baseline=approved_baseline)
     commit_storage_final(value, host_directory=host_directory, files=files)
     finish_storage_receipt(value, host_directory=host_directory, files=files)
 
@@ -418,7 +520,26 @@ def configure(data, root, *, host_directory=Path('/etc/autosoft'), files=None,
     print("Client configuration stored on the encrypted volume.")
 
 
-def certificates(data, cfg, *, render_io=None):
+def _community_monitoring(data, community_core):
+    """Validate a community-only selection before leaving anything out of a render.
+
+    The owner driver authenticates the release and guards its paths. Never infer
+    the profile from absent images or load verification code from that release.
+    """
+    if community_core is False:
+        return None
+    if community_core is not True or '__company_captured_dependencies__' in globals():
+        raise ValueError('Core monitoring requires an explicit standalone community render')
+    # Only the owner loader installs this capability on its private module.
+    # A standalone bootstrap or company package cannot opt into a reduced set.
+    reader = globals().get('_owner_core_inputs')
+    if not callable(reader):
+        raise ValueError('Core monitoring requires the trusted owner loader')
+    return reader(data)
+
+
+def certificates(data, cfg, *, render_io=None, community_core=False):
+    _community_monitoring(data, community_core)
     write = globals()["write"] if render_io is None else render_io.write
     os = globals()["os"] if render_io is None else render_io.os
     subprocess = globals()["subprocess"] if render_io is None else render_io.process
@@ -455,6 +576,8 @@ def certificates(data, cfg, *, render_io=None):
         os.chown(path, 10001, 10001)
         os.chmod(path, 0o600)
     for service, uid in (("mysql", 999), ("redis", 999), ("rabbitmq", 999), ("keycloak", 1000), ("registry", 0), ("control", 10001), ("broker", 10001), ("packager", 10001), ("prometheus", 65534), ("loki", 10001), ("grafana", 472), ("otel", 10001)):
+        if community_core and service == 'grafana':
+            continue
         directory = tls / service
         directory.mkdir(exist_ok=True)
         key, crt = directory / f"{service}.key", directory / f"{service}.crt"
@@ -514,7 +637,7 @@ def realm(data, cfg, oidc_secret, owner_password, provisioner_secret, *, writer=
                       dict(alias="platform-browser", providerId="basic-flow", topLevel=True, builtIn=False, authenticationExecutions=[execution("identity-provider-redirector", "ALTERNATIVE", 10), dict(flowAlias="platform-forms", authenticatorFlow=True, requirement="ALTERNATIVE", priority=20)]),
                       dict(alias="platform-forms", providerId="basic-flow", topLevel=False, builtIn=False, authenticationExecutions=[execution("auth-username-password-form", "REQUIRED", 10, "verified-password"), execution("auth-otp-form", "REQUIRED", 20, "verified-otp")]),
                       dict(alias="platform-sso-otp", providerId="basic-flow", topLevel=True, builtIn=False, authenticationExecutions=[execution("auth-otp-form", "REQUIRED", 10, "verified-otp")])],
-                  clients=[dict(clientId="platform-provisioner", protocol="openid-connect", publicClient=False, secret=provisioner_secret, standardFlowEnabled=False, directAccessGrantsEnabled=False, serviceAccountsEnabled=True), dict(clientId="autosoft-admin", protocol="openid-connect", publicClient=False, secret=oidc_secret, standardFlowEnabled=True, directAccessGrantsEnabled=False, implicitFlowEnabled=False, serviceAccountsEnabled=False,
+                  clients=[dict(clientId="platform-provisioner", protocol="openid-connect", publicClient=False, secret=provisioner_secret, standardFlowEnabled=False, directAccessGrantsEnabled=False, serviceAccountsEnabled=True, defaultClientScopes=["basic", "roles", "kc-admin-api"]), dict(clientId="autosoft-admin", protocol="openid-connect", publicClient=False, secret=oidc_secret, standardFlowEnabled=True, directAccessGrantsEnabled=False, implicitFlowEnabled=False, serviceAccountsEnabled=False,
                                 redirectUris=[cfg["admin_origin"] + "/auth/callback"], webOrigins=[cfg["admin_origin"]], attributes={"pkce.code.challenge.method": "S256"},
                                 protocolMappers=[dict(name="verified-authentication-method", protocol="openid-connect", protocolMapper="oidc-amr-mapper", config={"id.token.claim": "true", "access.token.claim": "true"}), dict(name="admin-audience", protocol="openid-connect", protocolMapper="oidc-audience-mapper", config={"included.client.audience": "autosoft-admin", "access.token.claim": "true", "id.token.claim": "false"})])],
                   users=[dict(id=cfg["owner_subject"], username="owner", enabled=True, emailVerified=False, requiredActions=["UPDATE_PASSWORD", "CONFIGURE_TOTP"], realmRoles=["platform-owner", "platform-admin"], credentials=[dict(type="password", value=owner_password, temporary=True)]), dict(username="service-account-platform-provisioner", enabled=True, serviceAccountClientId="platform-provisioner", clientRoles={"realm-management": ["manage-clients"]})])
@@ -523,7 +646,7 @@ def realm(data, cfg, oidc_secret, owner_password, provisioner_secret, *, writer=
     write(data / "config/realm.json", result, uid=1000)
 
 
-def render(data, root, *, verify_layout=None, render_io=None):
+def render(data, root, *, verify_layout=None, render_io=None, community_core=False):
     """Render with fresh legacy placement or explicitly verified existing layout.
 
     The callback is trusted company wiring, not administrator input or a grant
@@ -544,6 +667,7 @@ def render(data, root, *, verify_layout=None, render_io=None):
         raise ValueError('A checked read-only layout callback is required')
     if captured and verify_layout is None:
         raise ValueError('Captured rendering requires explicit read-only layout verification')
+    core_inputs = _community_monitoring(data, community_core)
     offsets = data / 'otel-offsets'
     if offsets.exists() or offsets.is_symlink():
         info = offsets.lstat()
@@ -562,8 +686,10 @@ def render(data, root, *, verify_layout=None, render_io=None):
         os.chown(offsets, 10001, 10001)
         os.chmod(offsets, 0o750)
     cfg = json.loads((data / "config/installation.json").read_text())
-    images = json.loads((data / "config/images.lock.json").read_text())
+    images = core_inputs[0] if community_core else json.loads((data / "config/images.lock.json").read_text())
     for file in (root / "deploy/config").iterdir():
+        if community_core and file.name == 'grafana-datasources.yml':
+            continue
         if file.is_file():
             shutil.copyfile(file, data / "config" / file.name)
             os.chmod(data / "config" / file.name, 0o644)
@@ -645,20 +771,45 @@ def render(data, root, *, verify_layout=None, render_io=None):
     bootstrap_password = secret(data / "secrets/keycloak/bootstrap-password")
     secret(data / "secrets/backup-key")
     write(data / "secrets/owner-bootstrap.txt", f"Identity URL: {cfg['auth_origin']}\nUsername: owner\nTemporary password: {owner_password}\nRequired first-login actions: password change, TOTP enrollment and saving recovery codes offline. Enrollment itself does not attest MFA: sign in afresh with password plus TOTP or a recovery code before entering administration. Never paste credentials or recovery codes into chat.\n")
-    secret(data / "secrets/grafana/grafana-password")
+    if not community_core:
+        secret(data / "secrets/grafana/grafana-password")
     secret(data / "secrets/runtime/keycloak-client")
     provisioner_secret = secret(data / "secrets/runtime/keycloak-platform-client")
     secret(data / "secrets/runtime/keycloak-directory-reader")
     realm(data, cfg, oidc_secret, owner_password, provisioner_secret, writer=write)
-    certificates(data, cfg, render_io=render_io)
-    datasource = (data / 'config/grafana-datasources.yml').read_text()
-    datasource = datasource.replace('${AUTOSOFT_CA_PEM}', '|\n' + '\n'.join('        ' + line for line in (data / 'tls/ca.crt').read_text().splitlines()))
-    write(data / 'config/grafana-datasources.yml', datasource, 0o644)
+    if community_core:
+        certificates(data, cfg, render_io=render_io, community_core=True)
+    else:
+        certificates(data, cfg, render_io=render_io)
+        datasource = (data / 'config/grafana-datasources.yml').read_text()
+        datasource = datasource.replace('${AUTOSOFT_CA_PEM}', '|\n' + '\n'.join('        ' + line for line in (data / 'tls/ca.crt').read_text().splitlines()))
+        write(data / 'config/grafana-datasources.yml', datasource, 0o644)
     os.chown(data / 'logs', 10001, 10001)
     os.chmod(data / 'logs', 0o750)
     admin_host = urllib.parse.urlsplit(cfg["admin_origin"]).netloc
     apps_host = urllib.parse.urlsplit(cfg["apps_base_url"]).netloc
     auth_host = urllib.parse.urlsplit(cfg["auth_origin"]).netloc
+    # Reserve the route even without the dashboard. It must not be forwarded
+    # to the default control or identity handlers.
+    console_extra = ' /telemetry/grafana*' if community_core else ''
+    dashboard = """  handle /telemetry/grafana* {
+    respond 403
+  }""" if community_core else """  handle /telemetry/grafana* {
+    forward_auth https://control:3000 {
+      uri /api/auth/check
+      copy_headers X-Auth-User X-Auth-Email X-Auth-Role
+      header_up Host {http.request.host}
+      transport http {
+        tls_trust_pool file /etc/autosoft/ca.crt
+      }
+    }
+    reverse_proxy https://grafana:3000 {
+      header_up Host {http.request.host}
+      transport http {
+        tls_trust_pool file /etc/autosoft/ca.crt
+      }
+    }
+  }"""
     write(data / "config/Caddyfile", f"""{{
   admin unix//run/caddy/admin.sock
   auto_https off
@@ -672,22 +823,7 @@ def render(data, root, *, verify_layout=None, render_io=None):
   handle @private {{
     respond 403
   }}
-  handle /telemetry/grafana* {{
-    forward_auth https://control:3000 {{
-      uri /api/auth/check
-      copy_headers X-Auth-User X-Auth-Email X-Auth-Role
-      header_up Host {{http.request.host}}
-      transport http {{
-        tls_trust_pool file /etc/autosoft/ca.crt
-      }}
-    }}
-    reverse_proxy https://grafana:3000 {{
-      header_up Host {{http.request.host}}
-      transport http {{
-        tls_trust_pool file /etc/autosoft/ca.crt
-      }}
-    }}
-  }}
+{dashboard}
   handle {{
     reverse_proxy https://control:3000 {{
       header_up Host {{http.request.host}}
@@ -699,7 +835,7 @@ def render(data, root, *, verify_layout=None, render_io=None):
 }}
 {auth_host} {{
   tls /etc/autosoft/public-tls/server.crt /etc/autosoft/public-tls/server.key
-  @console path /admin* /metrics /health*
+  @console path /admin* /metrics /health*{console_extra}
   respond @console 403
   reverse_proxy https://keycloak:8443 {{
     header_up Host {{http.request.host}}
@@ -747,9 +883,24 @@ def render(data, root, *, verify_layout=None, render_io=None):
   respond \"Application is not published\" 404
 }}
 """, 0o644)
-    # The official binary carries cap_net_bind_service=ep and cannot execute
-    # when that file capability is absent from the bounding set, even for adapt.
-    adapted = json.loads(subprocess.check_output(["docker", "run", "--rm", "--network=none", "--read-only", "--user=10001:10001", "--cap-drop=ALL", "--cap-add=NET_BIND_SERVICE", "--security-opt=no-new-privileges", "--memory=128m", "--pids-limit=64", "--volume", f"{data / 'config/Caddyfile'}:/etc/caddy/Caddyfile:ro,z", images["caddy"], "caddy", "adapt", "--config", "/etc/caddy/Caddyfile"], text=True))
+    if community_core:
+        # The checked community image provides a capability-free Caddy binary.
+        # Conversion needs no network, published ports or persistent state.
+        if _community_monitoring(data, True) != core_inputs:
+            raise ValueError('Community configuration changed during rendering')
+        adapted = json.loads(subprocess.check_output([
+            '/usr/bin/docker', '--host=unix:///run/docker.sock', '--config=/etc/autosoft/engine/client',
+            'run', '--rm', '--pull=never', '--runtime=runsc', '--network=none', '--read-only',
+            '--user=10001:10001', '--cap-drop=ALL', '--security-opt=no-new-privileges',
+            '--memory=128m', '--pids-limit=64', '--cpus=1', '--log-driver=none',
+            '--volume', f"{data / 'config/Caddyfile'}:/etc/caddy/Caddyfile:ro,z",
+            '--entrypoint=/usr/bin/caddy', images['caddy'], 'adapt', '--config', '/etc/caddy/Caddyfile'],
+            text=True, timeout=60, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd='/',
+            env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'HOME': '/'}))
+    else:
+        # The official binary carries cap_net_bind_service=ep and cannot execute
+        # when that file capability is absent from the bounding set, even for adapt.
+        adapted = json.loads(subprocess.check_output(["docker", "run", "--rm", "--network=none", "--read-only", "--user=10001:10001", "--cap-drop=ALL", "--cap-add=NET_BIND_SERVICE", "--security-opt=no-new-privileges", "--memory=128m", "--pids-limit=64", "--volume", f"{data / 'config/Caddyfile'}:/etc/caddy/Caddyfile:ro,z", images["caddy"], "caddy", "adapt", "--config", "/etc/caddy/Caddyfile"], text=True))
     servers = adapted["apps"]["http"]["servers"]
     if len(servers) != 1:
         raise ValueError("Expected a single trusted HTTPS routing server")
@@ -763,6 +914,8 @@ def render(data, root, *, verify_layout=None, render_io=None):
     env.update({name.upper() + "_IMAGE": value for name, value in images.items()})
     write(data / "config/compose.env", "\n".join(f"{key}={value}" for key, value in env.items()) + "\n")
     for directory, uid in (("platform", 10001), ("workspaces", 10001), ("caddy", 10001), ("caddy-config", 10001), ("caddy-admin", 10001), ("public-tls", 10001), ("mysql", 999), ("mysql-keyring", 999), ("redis", 999), ("rabbitmq", 999), ("prometheus", 65534), ("loki", 10001), ("grafana", 472)):
+        if community_core and directory == 'grafana':
+            continue
         os.chown(data / directory, uid, uid)
     for path in (data / "public-tls").iterdir():
         os.chown(path, 10001, 10001)
@@ -770,6 +923,8 @@ def render(data, root, *, verify_layout=None, render_io=None):
     os.chmod(data / "config/redis/redis.conf", 0o644)
     os.chown(data / "config/rabbitmq-definitions.json", 999, 999)
     for service, uid in (("platform", 10001), ("control", 10001), ("runtime", 10001), ("packager", 10001), ("mysql", 999), ("keycloak", 1000), ("grafana", 472)):
+        if community_core and service == 'grafana':
+            continue
         directory = data / "secrets" / service
         os.chown(directory, uid, uid)
         for path in directory.iterdir():
@@ -791,7 +946,15 @@ def _verify_legacy_source(data, cfg):
                 raise ValueError('Active deployment files differ from the signed company release')
 
 
-def verify_data(data, *, command=None):
+def package_hosts_match(hosts):
+    # The proxy uses one fixed policy. A smaller list would promise a restriction
+    # that the deployed proxy does not implement.
+    expected = {'registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org'}
+    return (type(hosts) is list and len(hosts) == len(expected)
+            and all(type(host) is str for host in hosts) and set(hosts) == expected)
+
+
+def verify_data(data, *, command=None, community_core=False):
     """Check runtime/model configuration, secret modes/key size and TLS.
 
     This read-only component performs no source authentication or installation
@@ -809,7 +972,8 @@ def verify_data(data, *, command=None):
             subprocess.run(['openssl', *arguments], check=True, stdout=subprocess.DEVNULL)
         elif command(['/usr/bin/openssl', *arguments]) is not None:
             raise ValueError('Checked TLS commands must raise on failure and return None')
-    manifest = json.loads((data / "config/runtime-manifest.json").read_text())
+    core_inputs = _community_monitoring(data, community_core)
+    manifest = core_inputs[1] if community_core else json.loads((data / "config/runtime-manifest.json").read_text())
     if manifest.get("schemaVersion") != 1 or not isinstance(manifest.get("templates"), dict) or not manifest["templates"]:
         raise ValueError("Runtime manifest schemaVersion=1 and nonempty templates required")
     pin = re.compile(r"^[A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$")
@@ -821,7 +985,7 @@ def verify_data(data, *, command=None):
             raise ValueError('Toolchain and runtime must use exactly the same signed base manifest and architecture')
     if not pin.fullmatch(manifest.get("scannerImage", "")):
         raise ValueError("Runtime scanner must be immutable")
-    images = json.loads((data / "config/images.lock.json").read_text())
+    images = core_inputs[0] if community_core else json.loads((data / "config/images.lock.json").read_text())
     service_images = manifest.get('serviceImages')
     required_services = {'mysql': 'mysql', 'redis': 'redis', 'rabbitmq': 'rabbitmq', 'registry': 'registry', 'dependency-proxy': 'dependency_proxy'}
     if not isinstance(service_images, dict) or len(service_images) > 32 or any(not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,62}', name) or not isinstance(image, str) or not pin.fullmatch(image) for name, image in service_images.items()):
@@ -830,8 +994,11 @@ def verify_data(data, *, command=None):
         raise ValueError('Runtime private service images must match the exact signed installation image lock')
     if manifest.get("registry") != "registry:5000" or manifest.get("dependencyProxy") != "http://dependency-proxy:3128":
         raise ValueError("Runtime manifest must use the protected local registry and dependency proxy")
-    if set(manifest.get("allowedPackageHosts", [])) - {"registry.npmjs.org", "pypi.org", "files.pythonhosted.org"}:
-        raise ValueError("Runtime package host allowlist is broader than platform policy")
+    if not package_hosts_match(manifest.get("allowedPackageHosts")):
+        raise ValueError("Runtime package hosts must match the fixed dependency proxy policy exactly")
+    if hashlib.sha256((data / "config/squid.conf").read_bytes()).hexdigest() != (
+            "6bf78aa12f4191fd0a127ffc72540b23c5875a0025b38043477312081bbc233b"):
+        raise ValueError("Dependency proxy configuration differs from the reviewed policy")
     catalog = json.loads((data / "config/models.json").read_text())
     from datetime import datetime, timezone, timedelta
     timestamp = datetime.fromisoformat(catalog.get("pricesVerifiedAt", "").replace("Z", "+00:00"))
@@ -847,6 +1014,8 @@ def verify_data(data, *, command=None):
     if len(key) != 32:
         raise ValueError("Secret encryption key must contain exactly 32 bytes")
     for service in ("mysql", "redis", "rabbitmq", "keycloak", "registry", "control", "broker", "packager", "prometheus", "loki", "grafana", "otel"):
+        if community_core and service == 'grafana':
+            continue
         openssl(["verify", "-CAfile", str(data / "tls/ca.crt"), str(data / f"tls/{service}/{service}.crt")])
         openssl(["x509", "-checkend", "604800", "-noout", "-in", str(data / f"tls/{service}/{service}.crt")])
     openssl(['verify', '-CAfile', str(data / 'tls/ca.crt'), str(data / 'secrets/runtime/app-issuer.crt')])
@@ -975,7 +1144,7 @@ Before=docker.service autosoft.service
 [Service]
 Type=notify
 NotifyAccess=main
-ExecStartPre=/bin/bash {root}/scripts/storage-guard.sh
+ExecStartPre=/bin/bash {root}/scripts/storage-guard.sh --quota-service
 ExecStart=/usr/bin/python3 -I -B {root}/scripts/quota-helper.py
 RuntimeDirectory=autosoft
 RuntimeDirectoryMode=0750
@@ -1000,7 +1169,48 @@ WantedBy=multi-user.target
 '''
 
 
+SYSTEMD_UNITS = Path('/etc/systemd/system')
+
+
+def _check_legacy_systemd_target(path):
+    """Never replace a retained boot binding through the legacy renderer."""
+    try:
+        before = path.lstat()
+    except FileNotFoundError:
+        return
+    error = 'Existing platform boot service requires the retained-service maintenance path'
+    if not stat.S_ISREG(before.st_mode) or before.st_size > 131072 or before.st_nlink != 1:
+        raise ValueError(error)
+    flags = (os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+             | getattr(os, 'O_BINARY', 0))
+    descriptor = os.open(path, flags)
+    try:
+        def identity(value):
+            return (value.st_dev, value.st_ino, value.st_mode, value.st_nlink,
+                    value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+        if identity(os.fstat(descriptor)) != identity(before):
+            raise ValueError(error)
+        raw = bytearray()
+        while len(raw) <= 131072:
+            chunk = os.read(descriptor, min(65536, 131073 - len(raw)))
+            if not chunk:
+                break
+            raw.extend(chunk)
+        if (len(raw) != before.st_size or identity(os.fstat(descriptor)) != identity(before)
+                or identity(path.lstat()) != identity(before)
+                or any(line.lstrip().startswith(b'# DOXENTRIQ_BOOT_BINDING=') for line in raw.splitlines())):
+            raise ValueError(error)
+    finally:
+        os.close(descriptor)
+
+
 def systemd(data, root):
+    # The dedicated boot worker is the sole unit writer for company installs.
+    # A missing/damaged unit or stale root must not enable the legacy renderer.
+    if ('/company/host-releases/' in Path(root).as_posix()+'/' or
+            os.path.lexists(Path(str(data))/'company/host-releases')):
+        raise ValueError('Company installations require the guarded boot service')
+    _check_legacy_systemd_target(SYSTEMD_UNITS / 'autosoft.service')
     cfg = json.loads((data / "config/installation.json").read_text())
     builds_mount = subprocess.check_output(["systemd-escape", "--path", "--suffix=mount", str(data / "runtime/builds")], text=True).strip()
     units = {
@@ -1022,7 +1232,7 @@ def systemd(data, root):
     units["autosoft-restore-verify.service"] = f"[Unit]\nDescription=Doxentriq isolated latest-checkpoint MySQL restoration verification\nRequiresMountsFor={data}\n[Service]\nType=oneshot\nExecStart=/usr/bin/python3 {root}/scripts/maintenance.py restore-verify-latest\nTimeoutStartSec=infinity\n"
     units["autosoft-restore-verify.timer"] = f"[Timer]\nOnCalendar=Sun *-*-* 04:00:00 {cfg.get('timezone','UTC')}\nPersistent=true\n[Install]\nWantedBy=timers.target\n"
     for name, content in units.items():
-        write(Path("/etc/systemd/system") / name, content, 0o644)
+        write(SYSTEMD_UNITS / name, content, 0o644)
     # Keep the exact encrypted-volume guard installed by the foundation. Quota
     # readiness is a separate full-install dependency, including Docker's own
     # restart-policy restoration before the platform oneshot can run.
@@ -1046,13 +1256,34 @@ def journal(data, root):
     """Mount persistent host journals on encrypted storage before containers start."""
     import grp
     destination = data / 'journal'
-    destination.mkdir(mode=0o2755, exist_ok=True)
-    os.chown(destination, 0, grp.getgrnam('systemd-journal').gr_gid)
-    os.chmod(destination, 0o2755)
+    destination.mkdir(mode=0o700, exist_ok=True)
+    group = grp.getgrnam('systemd-journal').gr_gid
     existing = Path('/var/log/journal')
-    existing.mkdir(parents=True, exist_ok=True)
-    if subprocess.run(['mountpoint', '-q', str(existing)]).returncode:
-        subprocess.run(['rsync', '-a', '--safe-links', str(existing)+'/', str(destination)+'/'], check=True)
+    existing.mkdir(mode=0o700, parents=True, exist_ok=True)
+    source = os.lstat(existing)
+    if not stat.S_ISDIR(source.st_mode):
+        raise ValueError('Expected a real system journal directory')
+
+    def verify_directory(path):
+        info = os.lstat(path)
+        if (not os.path.samestat(original, info) or not stat.S_ISDIR(info.st_mode)
+                or (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode)) != (0, group, 0o2755)):
+            raise ValueError('Encrypted journal directory identity or permissions differ')
+
+    descriptor = os.open(destination, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        original = os.fstat(descriptor)
+        if subprocess.run(['mountpoint', '-q', str(existing)]).returncode:
+            subprocess.run(['rsync', '-a', '--safe-links', str(existing)+'/', str(destination)+'/'], check=True)
+        elif not os.path.samestat(original, source):
+            raise ValueError('An unrelated filesystem is mounted on the system journal')
+        # Archive mode copies the source directory's own group and permissions.
+        # Correct only the held destination after copying, setting setgid last.
+        os.fchown(descriptor, 0, group)
+        os.fchmod(descriptor, 0o2755)
+        verify_directory(destination)
+    finally:
+        os.close(descriptor)
     write(Path('/etc/systemd/system/var-log-journal.mount'), f'[Unit]\nDescription=Encrypted persistent journals\nRequiresMountsFor={data}\nBefore=docker.service systemd-journal-flush.service\n[Mount]\nWhat={destination}\nWhere=/var/log/journal\nType=none\nOptions=bind,nosuid,nodev\n[Install]\nWantedBy=local-fs.target\n', 0o644)
     write(Path('/etc/systemd/journald.conf.d/autosoft.conf'), '[Journal]\nStorage=persistent\nMaxRetentionSec=7day\nMaxFileSec=1day\nSystemMaxUse=2G\nSystemKeepFree=1G\nRuntimeMaxUse=64M\nForwardToSyslog=no\n', 0o644)
     write(Path('/etc/systemd/system/systemd-journal-flush.service.d/autosoft.conf'), '[Unit]\nRequires=var-log-journal.mount\nAfter=var-log-journal.mount\n', 0o644)
@@ -1065,6 +1296,9 @@ def journal(data, root):
         subprocess.run(['restorecon', '-RF', str(destination)], check=True)
     subprocess.run(['systemctl', 'daemon-reload'], check=True)
     subprocess.run(['systemctl', 'enable', '--now', 'var-log-journal.mount'], check=True)
+    subprocess.run(['mountpoint', '-q', str(existing)], check=True)
+    verify_directory(destination)
+    verify_directory(existing)
     subprocess.run(['systemctl', 'restart', 'systemd-journald.service'], check=True)
     subprocess.run(['journalctl', '--flush'], check=True)
     if subprocess.run(['systemctl', 'is-active', '--quiet', 'rsyslog.service']).returncode == 0:
@@ -1072,19 +1306,8 @@ def journal(data, root):
 
 
 def validate_runtime_archive(path):
-    process = subprocess.Popen(["zstd", "-dc", str(path)], stdout=subprocess.PIPE)
-    try:
-        with tarfile.open(fileobj=process.stdout, mode="r|") as archive:
-            for member in archive:
-                normalized = member.name.removeprefix("./")
-                allowed = normalized in {"runsc", "containerd-shim-runsc-v1", "gvisor-bin", "gvisor-bin/"} or normalized.startswith("gvisor-bin/")
-                if normalized.startswith("/") or ".." in Path(normalized).parts or not allowed or not (member.isfile() or member.isdir()):
-                    raise ValueError("Unexpected or linked file in verified gVisor archive")
-        if process.wait() != 0:
-            raise ValueError("Invalid zstd runtime archive")
-    finally:
-        if process.poll() is None:
-            process.kill()
+    """Keep the original inspection entry point free of installation effects."""
+    return _layout.validate_runtime_archive(path)
 
 
 # Company source API only. No native adapters, CLI dispatch, or activation.
@@ -1379,7 +1602,9 @@ class SeedStorage:
             _seed_require('installation.pending.json' not in host_names and (not self.fresh or 'installation.complete' not in host_names))
             now=self.files.clock()
             _seed_require(self.last_host_probe is None or now>=self.last_host_probe,'seed_clock_regressed')
-            probe=force_host or self.last_host_probe is None or now-self.last_host_probe>=5
+            # Compare absolute deadlines. Subtracting fractional timestamps
+            # can round a probe due at exactly five seconds below the interval.
+            probe=force_host or self.last_host_probe is None or now>=self.last_host_probe+5
             if probe:
                 _seed_require(self.host_probes<136,'seed_host_probe_budget')
                 self.host_probes+=1; self.last_host_probe=now
@@ -1406,7 +1631,7 @@ class SeedStorage:
                         _seed_require(value['MainPID']==value['ControlPID']=='0' and value['ControlGroup']=='','seed_writer_active')
                 _seed_require(self.commands.text(['/usr/bin/docker','ps','-aq','--no-trunc'])=='','seed_writer_present')
             self.files.check()
-            _seed_require(not probe or self.files.clock()-now<5,'seed_host_probe_too_slow')
+            _seed_require(not probe or self.files.clock()<now+5,'seed_host_probe_too_slow')
         except BaseException: self.active=False; raise
 
 
@@ -1658,8 +1883,12 @@ def confirm_authenticated_seed(data,install_root,held,*,verifier_module,parent_m
 if __name__ == "__main__":
     os.umask(0o077)
     action = sys.argv[1].replace("-", "_")
-    if action == "validate_runtime_archive":
+    if action == "validate_runtime_archive" and len(sys.argv) == 5 and sys.argv[3] == '--install':
+        _layout.install_runtime_archive(Path(sys.argv[2]), sys.argv[4])
+    elif action == "validate_runtime_archive" and len(sys.argv) == 3:
         validate_runtime_archive(Path(sys.argv[2]))
+    elif action in ('validate_runtime_archive', 'install_runtime_archive'):
+        raise SystemExit('Specify an archive for inspection or --install with its approved SHA-512.')
     elif action == "verify":
         verify(Path(sys.argv[2]))
     elif action == "storage_identity":

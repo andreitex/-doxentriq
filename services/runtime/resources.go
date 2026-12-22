@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +36,9 @@ type resources struct {
 	MySQLGrantVersion    int                   `json:"mysqlGrantVersion,omitempty"`
 	MySQLGrantVerified   bool                  `json:"mysqlGrantVerified,omitempty"`
 	RedisPassword        string                `json:"redisPassword"`
+	RedisACLVersion      int                   `json:"redisACLVersion,omitempty"`
+	RedisACLVerified     bool                  `json:"redisACLVerified,omitempty"`
+	RedisACLPending      bool                  `json:"redisACLPending,omitempty"`
 	RabbitPassword       string                `json:"rabbitPassword"`
 	Network              string                `json:"network"`
 	NetworkAssignment    *appNetworkAssignment `json:"networkAssignment,omitempty"`
@@ -74,7 +78,8 @@ func vaultKey() ([]byte, error) {
 	return k, nil
 }
 func writeEncrypted(file string, v any) error {
-	if filepath.Base(filepath.Dir(file)) == "resources" && strings.HasSuffix(file, ".enc") {
+	resource := filepath.Base(filepath.Dir(file)) == "resources" && strings.HasSuffix(file, ".enc")
+	if resource {
 		resourceStateFiles.Lock()
 		defer resourceStateFiles.Unlock()
 	}
@@ -103,7 +108,24 @@ func writeEncrypted(file string, v any) error {
 		return e
 	}
 	tmp := file + ".new"
-	if e = os.WriteFile(tmp, sealed, 0600); e != nil {
+	if resource {
+		// Preserve incomplete evidence. Never adopt an existing temporary or
+		// replace a durable pending intent with unsynchronized ciphertext.
+		f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			return err
+		}
+		if _, err = f.Write(sealed); err == nil {
+			err = f.Sync()
+		}
+		closeErr := f.Close()
+		if err != nil {
+			return err
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+	} else if e = os.WriteFile(tmp, sealed, 0600); e != nil {
 		return e
 	}
 	return os.Rename(tmp, file)
@@ -190,27 +212,31 @@ func (s *server) provision(ctx context.Context, appID string, manifest AppManife
 		return v, errors.New("Application database resource identity is invalid")
 	}
 	file := filepath.Join(s.data, "resources", appID+".enc")
-	e := readEncrypted(file, &v)
-	if e != nil && !os.IsNotExist(e) {
+	v, found, e := s.redisPreflight(ctx, appID)
+	if e != nil {
 		return v, e
 	}
-	if os.IsNotExist(e) {
+	if found {
+		if _, e = validateNetworkAssignment(v.NetworkAssignment); e != nil {
+			return v, e
+		}
+	} else {
 		suffix := hashBytes([]byte(appID))[:24]
 		v = resources{AppID: appID, Database: "app_" + suffix, User: "app_" + suffix, Password: randomSecret(), MySQLGrantVersion: mysqlGrantPolicyVersion, RedisPassword: randomSecret(), RabbitPassword: randomSecret(), Network: "autosoft_app_" + suffix, Secrets: filepath.Join(s.data, "secrets", appID), Schema: 1, Applied: map[string]string{}}
+	}
+	if !applicationSQLPassword.MatchString(v.Password) {
+		return v, errors.New("Stored application database credential format is invalid")
+	}
+	admin, e := redisProvisioner()
+	if e != nil || !redisAccount(appID, v) || admin == v.RedisPassword || ctx.Err() != nil {
+		return v, errRedisACL
+	}
+	if !found {
 		// Reserve a conflict-free subnet and retain the account/password intent
 		// together before any Docker or SQL creation.
 		if e = s.reserveAppNetwork(ctx, &v, func() error { return retainApplicationSQLResources(file, v) }); e != nil {
 			return v, e
 		}
-	}
-	if v.AppID != appID {
-		return v, errors.New("Stored application database resource identity differs")
-	}
-	if e = applicationSQLNames(appID, v.Database, v.User); e != nil {
-		return v, e
-	}
-	if !applicationSQLPassword.MatchString(v.Password) {
-		return v, errors.New("Stored application database credential format is invalid")
 	}
 	if e = s.ensureAssignedAppNetwork(ctx, &v, func() error { return retainApplicationSQLResources(file, v) }); e != nil {
 		return v, e
@@ -230,7 +256,7 @@ func (s *server) provision(ctx context.Context, appID string, manifest AppManife
 	}); e != nil {
 		return v, e
 	}
-	if e = s.redisACL(ctx, v); e != nil {
+	if e = s.redisACL(ctx, appID, &v, admin, dialRedis); e != nil {
 		return v, e
 	}
 	if e = s.rabbitScope(ctx, v); e != nil {
@@ -285,7 +311,7 @@ func (s *server) provision(ctx context.Context, appID string, manifest AppManife
 	if e = ownership(v.Secrets); e != nil {
 		return v, e
 	}
-	if e = writeEncrypted(file, v); e != nil {
+	if e = retainApplicationSQLResources(file, v); e != nil {
 		return v, e
 	}
 	return v, nil
@@ -301,53 +327,200 @@ func regexpDockerID(value string) bool {
 	}
 	return true
 }
-func (s *server) redisACL(ctx context.Context, v resources) error {
-	tlsConfig, e := rootTLS(os.Getenv("REDIS_CA_FILE"))
-	if e != nil {
-		return e
+
+var errRedisACL = errors.New("Scoped Redis ACL provisioning failed")
+
+const redisACLVersion = 1
+
+// ACL SAVE writes all users. One broker owns this Redis instance. Serialize
+// updates across apps and stop on any outstanding SETUSER or SAVE outcome.
+// Never hold resourceStateFiles while dialing or retaining an encrypted file.
+var redisACLChanges sync.Mutex
+
+func redisAccount(id string, v resources) bool {
+	return v.AppID == id && applicationSQLNames(id, v.Database, v.User) == nil &&
+		applicationSQLPassword.MatchString(v.RedisPassword) && v.RedisPassword != strings.Repeat("0", 64) &&
+		!v.RedisACLPending && ((v.RedisACLVersion == 0 && !v.RedisACLVerified) ||
+		(v.RedisACLVersion == redisACLVersion && v.RedisACLVerified))
+}
+
+func (s *server) redisPreflight(ctx context.Context, id string) (resources, bool, error) {
+	redisACLChanges.Lock()
+	defer redisACLChanges.Unlock()
+	return s.redisInventory(ctx, id)
+}
+
+// Call under redisACLChanges. A reservation without a verified version is
+// not proof. A failed operation in any account blocks later global saves.
+func (s *server) redisInventory(ctx context.Context, id string) (resources, bool, error) {
+	resourceStateFiles.RLock()
+	defer resourceStateFiles.RUnlock()
+	dir := filepath.Join(s.data, "resources")
+	if ctx.Err() != nil || !applicationSQLResource.MatchString(id) || withdrawalAncestors(s.data, dir, false) != nil {
+		return resources{}, false, errRedisACL
 	}
-	tlsConfig.ServerName = "redis"
-	dialer := &net.Dialer{Timeout: 15 * time.Second}
-	conn, e := tls.DialWithDialer(dialer, "tcp", "redis:6379", tlsConfig)
+	f, e := os.Open(dir)
+	if os.IsNotExist(e) {
+		return resources{}, false, nil
+	}
 	if e != nil {
-		return e
+		return resources{}, false, errRedisACL
+	}
+	entries, e := f.ReadDir(513)
+	_ = f.Close()
+	if (e != nil && e != io.EOF) || len(entries) > 512 {
+		return resources{}, false, errRedisACL
+	}
+	var current resources
+	users, passwords := map[string]bool{}, map[string]bool{}
+	for _, entry := range entries {
+		name := entry.Name()
+		resource, ok := strings.CutSuffix(name, ".enc")
+		if !ok || !applicationSQLResource.MatchString(resource) || ctx.Err() != nil {
+			return resources{}, false, errRedisACL
+		}
+		raw, e := snapshotFile(s, filepath.Join(dir, name), 1<<20)
+		var v resources
+		if e != nil || decryptSnapshotResource(raw, name, &v) != nil || !redisAccount(resource, v) ||
+			users[v.User] || passwords[v.RedisPassword] {
+			return resources{}, false, errRedisACL
+		}
+		users[v.User], passwords[v.RedisPassword] = true, true
+		if resource == id {
+			current = v
+		}
+	}
+	if current.AppID == "" && len(entries) == 512 {
+		return resources{}, false, errRedisACL
+	}
+	return current, current.AppID != "", nil
+}
+
+func redisProvisioner() (string, error) {
+	name := "REDIS_ADMIN_PASSWORD"
+	if os.Getenv(name) == "" && os.Getenv(name+"_FILE") == "" {
+		name = "REDIS_PASSWORD"
+	}
+	password, e := secret(name)
+	if e != nil || password == "" || strings.TrimSpace(password) != password || env("REDIS_USER", "provisioner") != "provisioner" {
+		return "", errRedisACL
+	}
+	return password, nil
+}
+
+func dialRedis(ctx context.Context) (io.ReadWriteCloser, error) {
+	cfg, e := rootTLS(os.Getenv("REDIS_CA_FILE"))
+	if e != nil {
+		return nil, errRedisACL
+	}
+	cfg.ServerName = "redis"
+	dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: 15 * time.Second}, Config: cfg}
+	conn, e := dialer.DialContext(ctx, "tcp", "redis:6379")
+	if e != nil {
+		return nil, errRedisACL
+	}
+	if e = conn.SetDeadline(time.Now().Add(20 * time.Second)); e != nil {
+		_ = conn.Close()
+		return nil, errRedisACL
+	}
+	return conn, nil
+}
+
+func (s *server) redisACL(ctx context.Context, id string, v *resources, password string,
+	dial func(context.Context) (io.ReadWriteCloser, error)) error {
+	if v == nil || !redisAccount(id, *v) || password == "" || strings.TrimSpace(password) != password || password == v.RedisPassword {
+		return errRedisACL
+	}
+	redisACLChanges.Lock()
+	defer redisACLChanges.Unlock()
+	current, found, e := s.redisInventory(ctx, id)
+	if e != nil || !found || !reflect.DeepEqual(current, *v) || ctx.Err() != nil {
+		return errRedisACL
+	}
+	conn, e := dial(ctx)
+	if e != nil {
+		return errRedisACL
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
-	password, e := secret("REDIS_ADMIN_PASSWORD")
-	if e != nil {
-		password, e = secret("REDIS_PASSWORD")
+	file := filepath.Join(s.data, "resources", id+".enc")
+	matches := func(expected resources) bool {
+		raw, e := snapshotFile(s, file, 1<<20)
+		var observed resources
+		return e == nil && decryptSnapshotResource(raw, filepath.Base(file), &observed) == nil &&
+			reflect.DeepEqual(expected, observed)
 	}
-	if e != nil {
-		return e
+	retain := func(next resources) error {
+		if !matches(*v) || retainApplicationSQLResources(file, next) != nil || !matches(next) {
+			return errRedisACL
+		}
+		*v = next
+		return nil
 	}
+	// AUTH is read-only. Before the first possible change, invalidate even
+	// an older verified receipt. On uncertainty keep the pending record.
+	e = exchangeRedisACL(ctx, conn, current, "provisioner", password, func() error {
+		pending := current
+		pending.RedisACLPending = true
+		pending.RedisACLVersion, pending.RedisACLVerified = 0, false
+		return retain(pending)
+	})
+	if e != nil {
+		return errRedisACL
+	}
+	// Confirms the exact command sequence only. A host-side policy check
+	// must independently match the actual saved file before any restart.
+	confirmed := current
+	confirmed.RedisACLPending = false
+	confirmed.RedisACLVersion, confirmed.RedisACLVerified = redisACLVersion, true
+	return retain(confirmed)
+}
+
+// The connection is private to this exchange. Never replay a command or
+// expose request, response or transport details on an uncertain outcome.
+func exchangeRedisACL(ctx context.Context, conn io.ReadWriter, v resources, username, password string, pending func() error) error {
 	send := func(parts ...string) error {
+		if ctx.Err() != nil {
+			return errRedisACL
+		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "*%d\r\n", len(parts))
 		for _, p := range parts {
 			fmt.Fprintf(&b, "$%d\r\n%s\r\n", len(p), p)
 		}
-		if _, e := io.WriteString(conn, b.String()); e != nil {
-			return e
+		if n, err := io.WriteString(conn, b.String()); err != nil || n != b.Len() {
+			return errRedisACL
 		}
-		response := make([]byte, 4096)
-		n, e := conn.Read(response)
-		if e != nil {
-			return e
-		}
-		if n == 0 || response[0] != '+' {
-			return errors.New("Scoped Redis ACL provisioning failed")
+		// One outstanding command, one exact RESP simple string. Read up to
+		// one extra byte so a buffered second reply cannot satisfy a later step.
+		const ok = "+OK\r\n"
+		var reply [len(ok) + 1]byte
+		for off := 0; off < len(ok); {
+			n, err := conn.Read(reply[off:])
+			if err != nil || n <= 0 || n > len(ok)-off || string(reply[off:off+n]) != ok[off:off+n] {
+				return errRedisACL
+			}
+			off += n
 		}
 		return nil
 	}
-	if e = send("AUTH", env("REDIS_USER", "provisioner"), password); e != nil {
+	if e := send("AUTH", username, password); e != nil {
 		return e
 	}
-	if e = send("ACL", "SETUSER", v.User, "reset", "on", ">"+v.RedisPassword, "~app:"+v.AppID+":*", "&app:"+v.AppID+":*", "+@read", "+@write", "+@connection", "-@dangerous", "+publish", "+subscribe", "+psubscribe"); e != nil {
+	if ctx.Err() != nil || pending() != nil {
+		return errRedisACL
+	}
+	// Key patterns alone do not prevent commands such as SCAN from
+	// enumerating other namespaces. Permit only named cache and channel
+	// operations, resetting any inherited channel permissions as well.
+	if e := send("ACL", "SETUSER", v.User, "reset", "on", ">"+v.RedisPassword,
+		"~app:"+v.AppID+":*", "resetchannels", "&app:"+v.AppID+":*",
+		"+ping", "+hello", "+quit", "+client|setinfo", "+client|setname",
+		"+get", "+set", "+del", "+publish", "+subscribe", "+unsubscribe"); e != nil {
 		return e
 	}
 	return send("ACL", "SAVE")
 }
+
 func internalClient(caFile string) (*http.Client, error) {
 	cfg, e := rootTLS(caFile)
 	if e != nil {
@@ -465,7 +638,7 @@ func (s *server) applyMigrations(ctx context.Context, v *resources, migrations [
 		}
 		v.Applied[m.ID] = m.Checksum
 	}
-	return writeEncrypted(filepath.Join(s.data, "resources", v.AppID+".enc"), v)
+	return retainApplicationSQLResources(filepath.Join(s.data, "resources", v.AppID+".enc"), *v)
 }
 func (s *server) appIdentity(ctx context.Context, m AppManifest, preview bool) (string, string, []byte, error) {
 	realm := "app-" + hashBytes([]byte(m.ID))[:24]

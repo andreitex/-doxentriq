@@ -33,21 +33,30 @@ Choose an application in the sidebar. Its main sections are:
 
 ## Create your first application
 
-1. Describe the task in **Conversation**, or choose one of the examples. Include
-   who will use it, what they should do and what a successful result looks like.
-2. When asked, give the application a name. **Web application** is appropriate
-   for a tool people use in their browser. Ask IT if you need an API, background
-   worker or MCP server.
-3. Send the request. Leave the request budget empty to use the configured
-   default, or enter a smaller maximum if desired. The platform chooses models
-   automatically and must stay within the available allowance.
-4. Answer any business questions in **Help Doxentriq continue**, then select
+1. In an empty workspace, open **Conversation** and describe a task or choose
+   an example. Include who will use the app and what success looks like.
+2. Leave **Budget** blank to use the workspace limit per request, or enter a
+   smaller amount in US dollars. Select **Send request** to open the form.
+3. Give the app a name. Choose **Website or browser app** for a tool people
+   use in their browser. Ask IT if you need another application type.
+4. Review **First request**. Your configured AI service receives the instructions
+   you submit here. **Directory description** starts blank. Leave it empty or
+   enter a short summary suitable for visitors, such as “Find team documents.”
+   The name and link appear by default when you publish a public app. The
+   description stays a draft until the platform owner approves it under **Access**.
+5. Check the spending limit and select **Create & start request**. Doxentriq
+   chooses the model automatically. You review the result before publishing.
+6. Answer any business questions in **Help Doxentriq continue**, then select
    **Continue request**. For example, explain who approves a purchase or which
    document fields the team must search.
-5. Follow the recorded progress. You can close the browser and return later;
-   closing the page does not cancel the server request.
+7. Follow the recorded progress. You can close the browser and return later.
+   The request continues on the server.
 
-A useful first request is:
+If an app is already selected, choose **New application** in the sidebar to
+start a different one. **Create application** creates an empty workspace.
+Open its **Conversation** to submit the first task when you are ready.
+
+Here is an example of a first request.
 
 > Build a document app for our office. Staff should upload and find documents;
 > managers should organize folders. Keep older document versions. Start with
@@ -106,8 +115,12 @@ approve the invitation. The recipient chooses their own password through the
 private link and completes authenticator enrollment on app sign-in.
 
 Invitation links are displayed once, expire after 48 hours and are not emailed
-automatically. Share them privately. They grant access to that app only. For a
-worked example, see [Local DMS accounts](dms-local-accounts.md).
+automatically. Check the email address next to the link and share it privately
+with that person. Anyone with the link can set up the account for that app.
+Editing the recipient or roles hides the previous link without revoking it.
+If you lose a link or send it to the wrong person, check **Invitation history**
+and select **Revoke unused link** before inviting again. If the account was
+already accepted, contact IT immediately. See [Local DMS accounts](dms-local-accounts.md).
 
 SSO setup and directory group connections can require IT and provider consent.
 An SSO login by itself does not grant app permissions. Ask IT to help connect
@@ -115,15 +128,41 @@ the correct organization groups to the app roles.
 
 ## Help people find the app
 
-After publication, the platform owner can open **Access → Show in the app
-directory → Review listing**. Review the name and description, then confirm
-the directory change. Anyone who can open the application portal can see those
-details and the app link; protected apps still require sign-in and their
-approved permissions. Listing an app does not create accounts or grant access.
+Published public apps appear in the directory by default. Apps that require
+sign-in stay hidden until the platform owner lists them. Background workers
+have no directory listing. The directory setting persists across releases.
 
-Use **Review hiding** to remove an app from the directory. Its direct link
-continues to work. A hidden app can still be shared privately with its intended
-users. New protected apps stay hidden until explicitly listed.
+After publication, the platform owner can open **Access → Show in the app
+directory → Review listing**. Check the name, description and link visitors
+will see. To list the app, tick the review box and select **Confirm directory
+change**. Protected apps still require sign-in and the appropriate permissions.
+
+### Correct or remove a directory description
+
+Older versions may have copied the first request into the workspace description.
+Apps without a reviewed directory entry now display the standard message
+instead. Existing owner-approved entries keep their text. Before sharing an
+older app, ask the platform owner to check **Access → Show in the app directory**.
+
+1. If private details are visible, select **Review hiding**, tick the review
+   box and choose **Confirm directory change**. Refresh the apps page to check
+   that the entry disappeared. The direct link continues to work.
+2. Enter text suitable for visitors in **Directory description**. Before your
+   first directory review, you can select **Load saved draft for editing**.
+   Remove any private instructions before approving. To remove an existing
+   summary, select **Clear description**. A blank description uses the message
+   “Open this published application to learn more.”
+3. Select **Review description**. Check the name, proposed text, link and
+   visibility. Tick the review box and choose **Confirm directory change**.
+   Editing the description keeps the current visibility setting. If the
+   app was hidden, it stays hidden.
+4. To show a hidden app again, use **Review listing** and confirm the change
+   separately. Refresh the apps page to verify the result.
+
+This changes the directory entry only. The original workspace description,
+request, audit history and app permissions remain intact. Contact IT about
+any private information visitors may have seen or any sensitive text in the
+app name.
 
 ## Connect existing tools and files
 
@@ -164,6 +203,7 @@ or rollback while its outcome is uncertain.
 
 | What you see | What to do |
 |---|---|
+| App created but the first request could not be confirmed | Select the app and check **Recent requests** before sending again. If it is already there, open it to follow progress. Ask IT if the outcome is unclear. |
 | A business question | Answer it in **Help Doxentriq continue**. |
 | Spending limit reached | Review the proposed new maximum, or leave the request paused. Monthly allowance may also need attention. |
 | Protected setup is needed | Ask IT to correct configuration using protected settings, then retry. |

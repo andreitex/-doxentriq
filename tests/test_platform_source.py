@@ -225,7 +225,7 @@ class PlatformSourceTests(unittest.TestCase):
                 manifest = json.loads(self.value.manifest_bytes); manifest['files'][0][key] = value
                 self.denies(lambda: P.validate_manifest(P.canonical(manifest)))
     def test_manifest_missing_anchor_and_source_root_refused(self):
-        for target in ('package-lock.json', 'scripts/installation-status.py', 'tools/fixture.txt'):
+        for target in ('package-lock.json', 'scripts/installation-status.py', 'scripts/boot_binding_refresh.py', 'tools/fixture.txt'):
             files = dict(self.files)
             if target == 'tools/fixture.txt': files = {p: v for p, v in files.items() if not p.startswith('tools/')}
             else: del files[target]
@@ -304,7 +304,7 @@ class PlatformSourceTests(unittest.TestCase):
             raw = P._gzip(changed)
             self.denies(lambda: verify(self.value, archive=raw, manifest=repin(self.value, raw)))
     def test_independent_catalog_counts_missing_extra_and_cross_hash_denied(self):
-        self.assertEqual(len(HOST_PATHS), 44); self.assertEqual(len(DEPLOYMENT_PATHS), 10)
+        self.assertEqual(len(HOST_PATHS), 46); self.assertEqual(len(DEPLOYMENT_PATHS), 10)
         for host_paths in (HOST_PATHS[:-1], (*HOST_PATHS, 'scripts/extra.py'), (*HOST_PATHS[:-1], 'scripts/foreign.py')):
             self.denies(lambda: verify(self.value, host_paths=host_paths))
         h, d = manifests(self.files)

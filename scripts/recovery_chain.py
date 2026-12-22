@@ -3,9 +3,11 @@
 from datetime import datetime
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
-import shutil
+import stat
+import tempfile
 
 CHECKPOINT_ID = re.compile(r'^\d{8}T\d{6}Z-[a-f0-9]{8}$')
 DIGEST = re.compile(r'^[a-f0-9]{64}$')
@@ -151,24 +153,126 @@ def verify_document_candidate(folder, expected):
         raise ValueError('Restored document inventory differs from the recovery boundary')
 
 
+def _recovery_roots(candidate, extracted):
+    # Both trees are private siblings in the same isolated restore workspace.
+    roots = Path(candidate).absolute(), Path(extracted).absolute()
+    if any(root.resolve(strict=True) != root or not root.is_dir()
+           or root.stat().st_dev != root.parent.stat().st_dev for root in roots):
+        raise ValueError('Recovery requires direct isolated directories')
+    if roots[0].parent != roots[1].parent or roots[0].samefile(roots[1]):
+        raise ValueError('Incremental and recovery candidate must be separate siblings')
+    return roots
+
+
+def _sync_directory(path):
+    if os.name == 'posix':
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def _recovery_path(root, parts, *, create_for=None):
+    parent = root
+    device = root.stat().st_dev
+    for level, part in enumerate(parts[:-1]):
+        directory = parent / part
+        if create_for is not None and not os.path.lexists(directory):
+            # The incremental tar stores files only. Reconstruct the host
+            # hierarchy separately from the service's private mount tree.
+            scoped = parts[0] == 'mysql-keyring' or (parts[0] == 'runtime' and level >= 3)
+            mode = 0o755 if parts[0] == 'runtime' and level in (0, 2) else 0o700
+            directory.mkdir(mode=0o700)
+            if os.name == 'posix':
+                if scoped:
+                    os.chown(directory, create_for.st_uid, create_for.st_gid, follow_symlinks=False)
+                directory.chmod(mode)
+                _sync_directory(directory)
+                _sync_directory(parent)
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_dev != device:
+            raise ValueError('Recovery path contains a linked or external directory')
+        parent = directory
+    return parent / parts[-1]
+
+
+def _regular(path):
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_dev != path.parent.stat().st_dev:
+        raise ValueError('Recovery requires a single regular file inside the workspace')
+    return info
+
+
+def _document(parts):
+    return len(parts) >= 5 and parts[:2] == ('runtime', 'storage')
+
+
+def copy_recovery_file(candidate, extracted, name, expected_sha256):
+    """Publish one verified file inside the isolated candidate before service startup."""
+    candidate, extracted = _recovery_roots(candidate, extracted)
+    parts = safe_relative(name).parts
+    binlog = len(parts) == 2 and parts[0] == 'mysql' and BINLOG.fullmatch(parts[1])
+    keyring = len(parts) >= 2 and parts[0] == 'mysql-keyring'
+    if not (binlog or keyring or name == 'quota/projects.json' or _document(parts)):
+        raise ValueError('Incremental file exceeds recovery scope')
+    source = _recovery_path(extracted, parts)
+    original = _regular(source)
+    target = _recovery_path(candidate, parts, create_for=None if binlog else original)
+    existing = _regular(target) if os.path.lexists(target) else None
+    if binlog and existing is not None:
+        raise ValueError('Incremental binary log would overwrite its base')
+
+    def open_source(path, flags):
+        return os.open(path, flags | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+
+    # Stage beside the target, so short writes, changed hashes and failed
+    # ownership changes never truncate an existing document or keyring.
+    staged = None
+    try:
+        with open(source, 'rb', opener=open_source) as reader, \
+                tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as writer:
+            staged = Path(writer.name)
+            if not os.path.samestat(original, os.fstat(reader.fileno())):
+                raise ValueError('Recovery source changed')
+            digest = hashlib.sha256()
+            while chunk := reader.read(1024 * 1024):
+                writer.write(chunk)
+                digest.update(chunk)
+            if digest.hexdigest() != expected_sha256:
+                raise ValueError('Incremental recovery file digest differs')
+            writer.flush()
+            if os.name == 'posix':
+                os.fchown(writer.fileno(), original.st_uid, original.st_gid)
+                os.fchmod(writer.fileno(), original.st_mode & 0o660)
+            os.fsync(writer.fileno())
+        if existing is None:
+            # Exclusive even if a destination appeared during the copy.
+            os.link(staged, target, follow_symlinks=False)
+            staged.unlink()
+        else:
+            if not os.path.samestat(existing, _regular(target)):
+                raise ValueError('Recovery destination changed')
+            staged.replace(target)
+        staged = None
+        _sync_directory(target.parent)
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
+
+
 def apply_document_increment(candidate, extracted, manifest):
     """Apply a verified delta only to a separately extracted candidate directory."""
-    candidate, extracted = Path(candidate).resolve(strict=True), Path(extracted).resolve(strict=True)
-    if candidate == extracted or candidate in extracted.parents or extracted in candidate.parents:
-        raise ValueError('Incremental and recovery candidate must be separate')
+    candidate, extracted = _recovery_roots(candidate, extracted)
     for name in manifest['deletedDocuments']:
-        target = candidate.joinpath(*safe_relative(name).parts)
-        if candidate not in target.resolve().parents:
-            raise ValueError('Recovery deletion escapes its isolated candidate')
-        if target.is_symlink() or not target.is_file():
-            raise ValueError('Expected recovery document is missing or linked')
+        parts = safe_relative(name).parts
+        if not _document(parts):
+            raise ValueError('Recovery deletion exceeds app storage scope')
+        target = _recovery_path(candidate, parts)
+        _regular(target)
         target.unlink()
-    for name in manifest['files']:
+        _sync_directory(target.parent)
+    for name, digest in manifest['files'].items():
         if name.startswith('runtime/storage/'):
-            source = extracted.joinpath(*safe_relative(name).parts)
-            target = candidate.joinpath(*safe_relative(name).parts)
-            if extracted not in source.resolve(strict=True).parents or candidate not in target.resolve().parents or source.is_symlink() or not source.is_file():
-                raise ValueError('Recovery file escapes the validated archive')
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
+            copy_recovery_file(candidate, extracted, name, digest)
     verify_document_candidate(candidate, manifest['documents'])

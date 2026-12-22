@@ -29,9 +29,13 @@ class ColdStoreTests(unittest.TestCase):
     def record(self, service):
         target = '/data' if service == 'redis' else '/var/lib/rabbitmq'
         config = '/run/restore/redis.conf' if service == 'redis' else '/etc/rabbitmq/rabbitmq.conf'
+        cmd = ['-ec','umask 077 && exec /usr/local/bin/redis-server /run/restore/redis.conf']
         return dict(Id=CID,Image=IMAGE_ID,Name='/autosoft-store-0123456789ab-'+service,
+            Path='/bin/sh' if service=='redis' else 'docker-entrypoint.sh',
+            Args=cmd if service=='redis' else ['rabbitmq-server'],
             Config=dict(Image=IMAGE,User='999:999',Hostname='rabbitmq',Env=['RABBITMQ_NODENAME=rabbit@rabbitmq'],
-                        Cmd=['redis-server',config] if service=='redis' else ['rabbitmq-server']),
+                        Entrypoint=['/bin/sh'] if service=='redis' else ['docker-entrypoint.sh'],
+                        Cmd=cmd if service=='redis' else ['rabbitmq-server']),
             State=dict(Running=True,Paused=False,Restarting=False,Dead=False),
             HostConfig=dict(NetworkMode='none',Privileged=False,ReadonlyRootfs=True,CapDrop=['ALL'],
                 CapAdd=[],SecurityOpt=['no-new-privileges'],Memory=1024**3,NanoCpus=10**9,PidsLimit=256,PortBindings={}),
@@ -54,11 +58,15 @@ class ColdStoreTests(unittest.TestCase):
                 self.assertIn('--hostname=rabbitmq',command)
                 self.assertIn('RABBITMQ_NODENAME=rabbit@rabbitmq',command)
                 self.assertEqual(command[-1],'rabbitmq-server')
+            else:
+                self.assertEqual(command[-5:], ['--entrypoint','/bin/sh',IMAGE,*self.record(service)['Args']])
         self.assertIn('aof-load-truncated no',stores.REDIS_CONFIG)
         self.assertNotIn('load_definitions',stores.RABBIT_CONFIG)
 
     def test_wrong_image_identity_privilege_mount_command_or_network_denied(self):
         changes=[lambda v:v.update(Id='d'*64),lambda v:v.update(Image='sha256:'+'d'*64),
+                 lambda v:v.update(Path='docker-entrypoint.sh'),lambda v:v.update(Args=['redis-server']),
+                 lambda v:v['Config'].update(Entrypoint=['docker-entrypoint.sh']),
                  lambda v:v.update(Name='/autosoft-redis-1'),lambda v:v['Config'].update(Image='redis:latest'),
                  lambda v:v['Config'].update(User='0:0'),lambda v:v['Config'].update(Cmd=['sh','-c','id']),
                  lambda v:v['State'].update(Running=False),lambda v:v['HostConfig'].update(NetworkMode='bridge'),
@@ -79,6 +87,8 @@ class ColdStoreTests(unittest.TestCase):
 
     def test_redis_readonly_native_evidence_uses_stdin_credentials_and_no_values(self):
         responses=['# Persistence\nloading:0\naof_enabled:1\naof_last_write_status:ok\n','PONG\n',
+                   '# Modules\r\nmodule:name=vectorset,ver=1,api=1,filters=0,usedby=[],using=[],'
+                   'options=[handle-io-errors|handle-repl-async-load]\r\n',
                    'user provisioner on #sensitive-hash ~* +@all\nuser default off\n',
                    '# Keyspace\ndb0:keys=7,expires=2,avg_ttl=1000\n']
         with patch.object(stores,'_output',side_effect=responses) as output:
@@ -94,6 +104,17 @@ class ColdStoreTests(unittest.TestCase):
             self.assertNotIn('synthetic-protected-password',' '.join(command))
             self.assertEqual(call.kwargs['stdin'],b'synthetic-protected-password\n')
             self.assertNotIn('GET',command);self.assertNotIn('FLUSHALL',command)
+
+    def test_redis_module_mismatch_stops_before_reading_acls(self):
+        builtin = ('# Modules\r\nmodule:name=vectorset,ver=1,api=1,filters=0,usedby=[],using=[],'
+                   'options=[handle-io-errors|handle-repl-async-load]\r\n')
+        for modules in ('# Modules\r\n', builtin.replace('ver=1', 'ver=2'), builtin + 'module:name=x\r\n',
+                        builtin.replace('vectorset', 'untrusted'), builtin.rstrip()):
+            responses = ['loading:0\naof_enabled:1\naof_last_write_status:ok\n', 'PONG\n', modules]
+            with self.subTest(modules=modules), patch.object(stores, '_output', side_effect=responses) as output:
+                with self.assertRaisesRegex(ValueError, 'Unexpected modules'):
+                    stores._redis_evidence(CID, self.candidate, self.inputs)
+                self.assertEqual(output.call_count, 3)
 
     def test_redis_corruption_or_loading_cannot_pass(self):
         for info in ('loading:1\n','loading:0\naof_enabled:0\naof_last_write_status:ok\n',

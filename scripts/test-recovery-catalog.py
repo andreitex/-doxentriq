@@ -413,6 +413,8 @@ def maintenance_definitions():
     tree = ast.parse((ROOT / 'scripts/maintenance.py').read_bytes())
     wanted = {'Maintenance', 'write', 'sha256_file', 'checkpoint_ephemeral'}
     selected = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in wanted]
+    selected += [n for n in tree.body if isinstance(n, ast.Assign)
+                 and any(isinstance(t, ast.Name) and t.id == 'BACKUP_GPG' for t in n.targets)]
     class PosixInventory(ast.NodeTransformer):
         def visit_Call(self, node):
             self.generic_visit(node)
@@ -501,7 +503,8 @@ class MaintenanceFixture(Fixture):
         assert args[-1] == 'FLUSH BINARY LOGS'; self.events.append(('synthetic-flush',))
 
     def run(self, args, **kwargs):
-        assert args[0] == 'gpg'; self.events.append(('synthetic-encrypt',))
+        assert args[:4] == ['gpg', '--no-options', '--batch', '--no-symkey-cache']
+        self.events.append(('synthetic-encrypt',))
         kwargs['stdout'].write(b'SYNTHETIC-NOT-ENCRYPTED-NIGHTLY')
         if self.fail_encrypt: raise RuntimeError('synthetic archive outcome unavailable')
 
@@ -509,7 +512,8 @@ class MaintenanceFixture(Fixture):
         fixture = self
         class Process:
             def __init__(self, argv, **kwargs):
-                assert argv[0] == 'gpg'; self.stdin = io.BytesIO(); self.output = kwargs['stdout']; self.code = None
+                assert argv[:4] == ['gpg', '--no-options', '--batch', '--no-symkey-cache']
+                self.stdin = io.BytesIO(); self.output = kwargs['stdout']; self.code = None
             def wait(self):
                 self.output.write(b'SYNTHETIC-NOT-ENCRYPTED-INCREMENTAL'); self.code = 1 if fixture.fail_encrypt else 0
                 return self.code

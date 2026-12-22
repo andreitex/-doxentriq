@@ -4,7 +4,7 @@ import ipaddress
 import json
 import re
 
-COMPOSE_SHA256='2b021c035ab1a426612ed19f3b35e65ee567c6673469f246986b943c2dd5c03f'
+COMPOSE_SHA256='423727467a187dfc7f5e882862e8d58d7bf05705834cfb4c193bd5385b38645e'
 SERVICES=('mysql','redis','rabbitmq','registry','keycloak')
 NETWORKS={'database':True,'cache':True,'queue':True,'observability':True,
           'identity':True,'outbound':False,'artifact':True,'ingress':False}
@@ -97,7 +97,7 @@ def validate_model(model,*,data,cfg,images,compose_source):
     for service in SERVICES:
         row=model['services'][service]
         base={'image','environment','networks','volumes','labels','restart','security_opt','logging','mem_limit','command','entrypoint'}
-        optional={'mysql':{'user','healthcheck'},'redis':{'command'},'rabbitmq':{'hostname','healthcheck'},'registry':{'ports'},'keycloak':{'entrypoint','depends_on'}}[service]
+        optional={'mysql':{'user','healthcheck'},'redis':{'user'},'rabbitmq':{'user','hostname','healthcheck'},'registry':{'ports'},'keycloak':{'entrypoint','depends_on'}}[service]
         require(set(row)<=base|optional and reference(row['image'])==reference(images[service]))
         require(row.get('environment',{})==environment(service,cfg) and set(row['networks'])==set(NETWORK_MEMBERS[service]))
         require(all(v in (None,{}) for v in row['networks'].values()))
@@ -112,10 +112,12 @@ def validate_model(model,*,data,cfg,images,compose_source):
             seen.add(mount['target']);source,readonly,label=expected[mount['target']]
             require(mount['source']==source and mount.get('read_only',False) is readonly
                 and mount['bind']==dict(selinux=label))
-        if service=='mysql':require(row['user']=='999:999')
-        if service=='redis':require(row['command']==['redis-server','/etc/autosoft/redis/redis.conf'])
+        if service in ('mysql','redis','rabbitmq'):require(row.get('user')=='999:999')
+        if service=='redis':
+            require(row.get('entrypoint')==['/bin/sh'] and row['command']==['-ec',
+                'umask 077 && exec /usr/local/bin/redis-server /etc/autosoft/redis/redis.conf'])
         else:require(row.get('command') is None)
-        if service!='keycloak':require(row.get('entrypoint') is None)
+        if service not in ('keycloak','redis'):require(row.get('entrypoint') is None)
         if service=='rabbitmq':require(row['hostname']=='rabbitmq')
         if service in HEALTH:require(row['healthcheck']==HEALTH[service])
         if service=='keycloak':

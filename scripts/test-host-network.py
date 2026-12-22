@@ -20,11 +20,11 @@ class NetworkTests(unittest.TestCase):
     def setUp(self):
         self.addresses = [
             {'ifname': 'lo', 'addr_info': [{'family': 'inet', 'local': '127.0.0.1', 'prefixlen': 8}]},
-            {'ifname': 'ens192', 'addr_info': [{'family': 'inet', 'local': '10.23.23.51', 'prefixlen': 24}]},
+            {'ifname': 'ens192', 'addr_info': [{'family': 'inet', 'local': '10.77.88.99', 'prefixlen': 24}]},
             {'ifname': 'docker0', 'addr_info': [{'family': 'inet', 'local': '172.17.0.1', 'prefixlen': 16}]}]
-        self.routes = [{'dst': 'default', 'gateway': '10.23.23.1', 'dev': 'ens192'},
-                       {'dst': '10.23.23.0/24', 'dev': 'ens192'},
-                       {'type': 'local', 'dst': '10.23.23.51', 'table': 'local', 'dev': 'ens192'}]
+        self.routes = [{'dst': 'default', 'gateway': '10.77.88.1', 'dev': 'ens192'},
+                       {'dst': '10.77.88.0/24', 'dev': 'ens192'},
+                       {'type': 'local', 'dst': '10.77.88.99', 'table': 'local', 'dev': 'ens192'}]
 
     def snapshot(self):
         return Q.normalize_network_snapshot(json.dumps(self.addresses).encode(), json.dumps(self.routes).encode())
@@ -38,7 +38,7 @@ class NetworkTests(unittest.TestCase):
     def test_default_route_allowed_and_interface_networks_preserved(self):
         snapshot = self.snapshot()
         self.assertEqual(Q.validate_fresh_network_pool('10.44.0.0/16', snapshot), '10.44.0.0/16')
-        self.assertIn({'name': 'ens192', 'addresses': ['10.23.23.0/24']}, snapshot['interfaces'])
+        self.assertIn({'name': 'ens192', 'addresses': ['10.77.88.0/24']}, snapshot['interfaces'])
         self.assertEqual(snapshot['routes'][0]['destination'], '0.0.0.0/0')
 
     def test_lan_and_docker_interface_overlaps_refuse(self):

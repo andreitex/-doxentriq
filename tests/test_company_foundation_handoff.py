@@ -35,7 +35,8 @@ class Fixture:
         self.metadata={}
         def protected(p):
             name=str(p);raw=self.state.records[name]
-            if name not in self.metadata:self.metadata[name]=SimpleNamespace(st_dev=1,st_ino=100+len(self.metadata),st_mode=0o100600,st_uid=0,st_gid=0,st_nlink=1,st_size=len(raw),st_mtime_ns=1,st_ctime_ns=1)
+            mode=0o100755 if name==str(W.HOST_COMMAND) else 0o100600
+            if name not in self.metadata:self.metadata[name]=SimpleNamespace(st_dev=1,st_ino=100+len(self.metadata),st_mode=mode,st_uid=0,st_gid=0,st_nlink=1,st_size=len(raw),st_mtime_ns=1,st_ctime_ns=1)
             self.metadata[name].st_size=len(raw);return self.metadata[name]
         self.state.protected=protected
         self.proof={'scope':'SYNTHETIC_PACKAGE_TRANSPORT_ONLY'}

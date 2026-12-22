@@ -24,15 +24,17 @@ def require(value,reason='Pinned infrastructure transport unavailable; preserve 
 def ident(s):return tuple(getattr(s,k) for k in ('st_dev','st_ino','st_mode','st_uid','st_gid','st_nlink','st_size','st_mtime_ns','st_ctime_ns'))
 
 class NativeTransport:
+    # Subclasses are packaged source, never request-selected allowlists.
+    allowed=ALLOWED
     def __init__(self,io,pins):
-        require(type(pins) is dict and set(pins)==set(ALLOWED));self.io=io;self.pins={name:dict(value) for name,value in pins.items()}
+        require(type(pins) is dict and set(pins)==set(self.allowed));self.io=io;self.pins={name:dict(value) for name,value in pins.items()}
         self.tools={};self.parents=[];self.failed=False;self.socket=None;self.selinux=False
 
     def preflight(self):
         require(not self.tools and not self.failed and os.geteuid()==0)
         try:
             for name,pin in self.pins.items():
-                require(set(pin)=={'path','bytes','sha256'} and pin['path'] in ALLOWED[name]
+                require(set(pin)=={'path','bytes','sha256'} and pin['path'] in self.allowed[name]
                     and type(pin['bytes']) is int and 0<pin['bytes']<=256*1024**2 and re.fullmatch('[a-f0-9]{64}',pin['sha256']))
                 fd=os.open('/',os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW|os.O_CLOEXEC)
                 self.parents.append((Path('/'),fd,ident(os.fstat(fd))))

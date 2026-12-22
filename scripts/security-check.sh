@@ -6,4 +6,4 @@ source "$SCRIPT_DIR/lib.sh"
 load_installation
 validate_pins
 verify_runtime_storage
-python3 "$INSTALL_ROOT/scripts/maintenance.py" security "${1:-daily}"
+engine_python -B "$INSTALL_ROOT/scripts/maintenance.py" security "${1:-daily}"

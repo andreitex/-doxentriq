@@ -5,7 +5,7 @@ operator installs and maintains one instance for an organization. Administrators
 then use the website to request changes, review previews, invite app users and
 approve releases.
 
-**Development preview — not yet ready for independent customer installation.**
+**Development preview â€” not yet ready for independent customer installation.**
 The full installer, operating-system matrix and end-to-end recovery acceptance
 remain unfinished. A running trial does not establish those results. Read
 [installation readiness](docs/installation-readiness.md) before deployment and
@@ -56,12 +56,72 @@ minimum is 4 vCPU and 16 GiB RAM; the production recommendation is 8 vCPU and
 IT handles DNS, certificates, encrypted storage, credentials, SSO, budgets and
 recovery material. Routine application management belongs in the website.
 
-The current installer requires a company-provisioned trusted bootstrap; a
-checkout alone cannot complete installation. Inspect help without installing:
+IT can try the installation steps on a disposable VM without a personal
+signing key. Review the [operating system prerequisites](docs/owner-prerequisites.md),
+then follow the [encrypted storage guide](docs/owner-storage.md). For reviewed
+builds, [source staging](docs/owner-source.md) checks an independently recorded
+release digest. The [offline engine verifier](docs/owner-engine.md) checks the
+engine bundle and gVisor against a separately reviewed manifest. IT can
+[assemble a reviewed bundle](docs/owner-engine-pack.md),
+[install or recover the lab engine](docs/owner-engine-install.md),
+[stage the release and review downloads](docs/owner-platform.md),
+[save encrypted setup settings](docs/owner-platform.md#save-the-installation-settings),
+[check platform images](docs/owner-images.md) and
+[test maintenance tools offline](docs/owner-tool-check.md). The source checkout does
+not include prebuilt binaries or a fully qualified set of platform images.
+Keep the operating system vendor's package verification enabled.
+
+[Community builds](docs/owner-source.md#choose-monitoring) default to **core**
+monitoring with OpenTelemetry, Prometheus and Loki. IT can request **full**
+monitoring with Grafana when building the release. Both profiles require
+current security checks for every included image.
+
+On a dedicated test VM with a trusted root-owned checkout, IT can use the
+[guided setup](docs/setup-vm.md) to review the available steps in a single
+session. It requires a reviewed engine tar, an engine manifest, a platform
+bundle and the two independent document digests. Use test credentials only.
+
+Before collecting inputs, run `/bin/bash -p scripts/setup-vm.sh --check-host`.
+This offline check reads the OS identity and checks for SELinux without
+installing software. Exit code 3 means workload testing is blocked.
+Rocky requires enforcing SELinux and a [scoped gVisor exception](docs/owner-engine-activation.md#rocky-linux-workload-limit).
+
+Choose `--prepare` for four stages ending with sealed settings. Choose
+`--initialize` for all eight stages. The three additional reviews cover
+[readable passwords and keys](docs/owner-platform.md#stage-private-service-inputs),
+[initial service storage](docs/owner-platform.md#prepare-service-storage)
+and [storage for the deployment broker](docs/owner-platform.md#prepare-broker-storage).
+The final review also checks the existing temporary build mount.
+Step 8 checks the runtime without starting services. On Rocky, the
+private service runner omits SELinux labels only for the approved gVisor
+containers running MySQL, Redis and RabbitMQ. Those containers lose the
+extra protection of SELinux labels. Host and Docker enforcement stay on.
+
+```sh
+sudo /bin/bash -p scripts/setup-vm.sh --initialize
+```
+
+This prepares monitoring and gateway configuration and checks the planned
+private identity hostname. Neither command starts the platform or provides
+a login. Live DNS, HTTPS routing and service health still need verification.
+
+For just the prerequisites and encrypted storage, run these commands instead.
+
+```sh
+sudo /bin/bash -p scripts/prepare-vm.sh --guided
+sudo /bin/bash -p scripts/prepare-vm.sh --status
+```
+
+Use the [reboot report](docs/owner-storage-report.md) to compare the
+volume, boot records and quota enforcement after a restart.
+
+The company installer still requires its own [trusted bootstrap](docs/bootstrap-authentication.md).
+Inspect the available commands without installing anything.
 
 ```sh
 bash scripts/install.sh --help
 bash scripts/autosoft.sh --help
+bash -p scripts/owner-prerequisites.sh --help
 ```
 
 Use a disposable VM for installation development and preserve existing trial

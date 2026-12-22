@@ -19,6 +19,7 @@ import subprocess
 import time
 
 UNITS={
+    'docker.socket':('ActiveState','SubState','LoadState','Requires','After','RequiresMountsFor','DropInPaths','NeedDaemonReload'),
     'docker.service':('ActiveState','SubState','LoadState','MainPID','ControlPID','Requires','After','RequiresMountsFor','DropInPaths','ExecStartPre','NeedDaemonReload'),
     'containerd.service':('ActiveState','SubState','LoadState','MainPID','ControlPID','Requires','After','RequiresMountsFor','DropInPaths','ExecStartPre','NeedDaemonReload'),
     'var-log-journal.mount':('ActiveState','SubState','LoadState','Where','What','Options','FragmentPath','NeedDaemonReload'),
@@ -47,6 +48,7 @@ def expected_files(data,root):
     storage=f'[Unit]\nRequiresMountsFor={data}\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\n[Service]\nExecStartPre=/bin/bash {root}/scripts/storage-guard.sh\n'.encode()
     return {
         '/etc/systemd/system/docker.service.d/autosoft-storage.conf':storage,
+        '/etc/systemd/system/docker.socket.d/autosoft-storage.conf':storage.split(b'[Service]')[0]+f'ConditionPathIsMountPoint={data}\n'.encode(),
         '/etc/systemd/system/containerd.service.d/autosoft-storage.conf':storage,
         '/etc/systemd/system/var-log-journal.mount':f'[Unit]\nDescription=Encrypted persistent journals\nRequiresMountsFor={data}\nBefore=docker.service systemd-journal-flush.service\n[Mount]\nWhat={data}/journal\nWhere=/var/log/journal\nType=none\nOptions=bind,nosuid,nodev\n[Install]\nWantedBy=local-fs.target\n'.encode(),
         '/etc/systemd/journald.conf.d/autosoft.conf':JOURNAL,
@@ -77,8 +79,27 @@ def mount_rows(raw,targets):
 def unit_value(unit,raw):
     require(unit in UNITS and type(raw) is bytes and len(raw)<=65536)
     rows=[line.split('=',1) for line in raw.decode('utf-8').splitlines()]
+    # systemd can print one property line per command. Only containerd has
+    # two approved pre-start commands. Preserve their order for validate().
+    if unit=='containerd.service' and len(rows)==len(UNITS[unit])+1:
+        indices=[i for i,row in enumerate(rows) if row[0]=='ExecStartPre']
+        require(len(indices)==2 and indices[1]==indices[0]+1)
+        first,second=indices
+        require(all(len(rows[i])==2 and re.fullmatch(r'\{ [^{}]+ \}',rows[i][1]) is not None for i in indices))
+        rows[first][1]+=' '+rows.pop(second)[1]
     require(len(rows)==len(UNITS[unit]) and all(len(row)==2 for row in rows))
-    result=dict(rows);require(set(result)==set(UNITS[unit]) and len(result)==len(rows));return result
+    result=dict(rows);require(set(result)==set(UNITS[unit]) and len(result)==len(rows))
+    # Some systemctl versions quote a unit name containing the systemd
+    # escape for a hyphen, which doubles the literal backslash. Recognize
+    # only the exact display form of the dependency we actually require.
+    if 'After' in result:
+        crypt=r'systemd-cryptsetup@autosoft\x2ddata.service'
+        quoted=json.dumps(crypt)
+        names=result['After'].split()
+        require(names.count(crypt)+names.count(quoted)<=1)
+        if quoted in names:
+            result['After']=' '.join(crypt if name==quoted else name for name in names)
+    return result
 
 def daemon_arguments(unit,raw):
     require(unit in ('docker.service','containerd.service') and type(raw) is bytes and 0<len(raw)<=4096)
@@ -105,11 +126,25 @@ def journal_assignments(raw):
             result[name]=value
     return result
 
+def validate_socket(data, socket):
+    require(socket['LoadState']=='loaded' and socket['NeedDaemonReload']=='no'
+        and socket['ActiveState']=='active' and socket['SubState'] in ('listening','running')
+        and 'var-log-journal.mount' in socket['Requires'].split()
+        and {'var-log-journal.mount','systemd-cryptsetup@autosoft\\x2ddata.service'}<=set(socket['After'].split())
+        and data in socket['RequiresMountsFor'].split()
+        and '/etc/systemd/system/docker.socket.d/autosoft-storage.conf' in socket['DropInPaths'].split())
+
 def validate(*,data,root,files,directories,mounts,units,daemon,mapper_device,journal_gid,guard_raw):
     require(type(data) is str and data.startswith('/srv/') and type(root) is str and root.startswith(data+'/company/host-releases/'))
     for name,raw in expected_files(data,root).items():require(files[name]==raw)
     require(files[root+'/scripts/storage-guard.sh']==guard_raw and 0<len(guard_raw)<=32768)
     docker=json_object(files['/etc/docker/daemon.json'])
+    runtime={'path':'/usr/local/bin/runsc','runtimeArgs':['--platform=systrap']}
+    require(docker.get('live-restore') is False and docker.get('runtimes')=={'runsc':runtime}
+        and all(k==k.casefold() or k.casefold() not in ('data-root','log-driver','containerd','live-restore','runtimes') for k in docker))
+    live=daemon.get('Runtimes')
+    require(type(live) is dict and type(live.get('runsc')) is dict
+        and {k:v for k,v in live['runsc'].items() if k!='status'}==runtime)
     require(docker.get('data-root')==data+'/docker' and docker.get('log-driver')=='journald'
         and docker.get('containerd','/run/containerd/containerd.sock')=='/run/containerd/containerd.sock')
     containerd=require_decoder().loads(files['/etc/containerd/config.toml'].decode())
@@ -132,6 +167,7 @@ def validate(*,data,root,files,directories,mounts,units,daemon,mapper_device,jou
     require(bool({'prjquota','pquota'}&set(actual['superOptions']+actual['options'])))
     for name,state in units.items():require(state['LoadState']=='loaded' and state['NeedDaemonReload']=='no')
     require(set(units)==set(UNITS))
+    validate_socket(data,units['docker.socket'])
     for name in ('docker.service','containerd.service'):
         state=units[name]
         require(state['ActiveState']=='active' and state['SubState']=='running' and state['ControlPID']=='0'
@@ -150,8 +186,15 @@ def validate(*,data,root,files,directories,mounts,units,daemon,mapper_device,jou
         if name=='containerd.service':expected.insert(0,('/sbin/modprobe','/sbin/modprobe overlay','yes'))
         require(commands==expected)
     state=units['var-log-journal.mount']
+    # A running bind can be reported from the kernel mount table instead
+    # of the unit definition. Exact unit bytes, device, inode and FS root
+    # above are mandatory for both representations.
+    flags=set(state['Options'].split(','))
+    configured=state['What']==data+'/journal' and flags=={'bind','nosuid','nodev'}
+    effective=(state['What']==log['source'] and {'rw','nosuid','nodev'}<=flags
+               and not flags&{'ro','dev','suid'} and flags<=set(log['options']+log['superOptions']))
     require(state['ActiveState']=='active' and state['SubState']=='mounted' and state['Where']=='/var/log/journal'
-        and state['What']==data+'/journal' and {'bind','nosuid','nodev'}<=set(state['Options'].split(','))
+        and (configured or effective)
         and state['FragmentPath']=='/etc/systemd/system/var-log-journal.mount')
     state=units['systemd-journal-flush.service']
     require('var-log-journal.mount' in state['Requires'].split() and 'var-log-journal.mount' in state['After'].split()
@@ -164,7 +207,7 @@ def validate(*,data,root,files,directories,mounts,units,daemon,mapper_device,jou
 
 
 class Systemctl:
-    """Only four fixed read-only property queries, with held executable bytes."""
+    """Only the fixed read-only property queries, with held executable bytes."""
     def __init__(self,S,check):self.S=S;self.authority=check;self.stack=ExitStack();self.closed=False;self.failed=False
     def __enter__(self):
         try:

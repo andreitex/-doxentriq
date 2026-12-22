@@ -11,13 +11,33 @@ def linkage():
         library=dict(path=LIBRARY,needed=['libc.so.6'],soname='libseccomp.so.2'))
 
 
-def elf(role, *, needed=None):
+def elf(role, *, needed=None, versions=None):
     base=0x400000; raw=bytearray(4096); strings=bytearray(b'\0'); offsets={}
     if needed is None:needed=linkage()[role]['needed']
     for value in dict.fromkeys(('libc.so.6','libseccomp.so.2','/usr/lib64/doxentriq-runtime',*needed)):
         offsets[value]=len(strings);strings.extend(value.encode()+b'\0')
+    version_tags = []
+    if versions is not None:
+        version_tags = [(0x6ffffffe, base + 2048), (0x6fffffff, len(versions)), (0x6ffffff0, base + 1600)]
+        cursor, index = 2048, 2
+        for i, (provider, names) in enumerate(versions):
+            step = 16 * (1 + len(names)) if i + 1 < len(versions) else 0
+            struct.pack_into('<HHIII', raw, cursor, 1, len(names), offsets[provider], 16, step)
+            cursor += 16
+            for j, name in enumerate(names):
+                digest = 0
+                for byte in name.encode('ascii'):
+                    digest = 16 * digest + byte
+                    high = digest & 0xf0000000
+                    if high:
+                        digest ^= (high >> 24) ^ high
+                struct.pack_into('<IHHII', raw, cursor, digest, 0, index, len(strings),
+                                 16 if j + 1 < len(names) else 0)
+                strings.extend(name.encode('ascii') + b'\0')
+                index += 1
+                cursor += 16
     tags=[(1,offsets[x]) for x in needed]+[(5,base+1024),(10,len(strings)),(6,base+1536),(11,24),(30,8),
-        (29,offsets['/usr/lib64/doxentriq-runtime']) if role=='runc' else (14,offsets['libseccomp.so.2']),(0,0)]
+        (29,offsets['/usr/lib64/doxentriq-runtime']) if role=='runc' else (14,offsets['libseccomp.so.2'])]+version_tags+[(0,0)]
     dynamic=b''.join(struct.pack('<qQ',*x) for x in tags)
     interp=b'/lib64/ld-linux-x86-64.so.2\0'
     segments=[(1,5,0,base,base,len(raw),len(raw),4096),

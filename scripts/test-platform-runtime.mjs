@@ -1,26 +1,47 @@
 // Exercise the API's actual production dependency tree without external services.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { access, lstat, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import { access, lstat, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+// Limit logging inside this probe without changing the shipped service environment.
+process.env.LOG_LEVEL = 'silent';
 const root = await realpath(process.cwd());
 const load = path => import(pathToFileURL(join(root, path)).href);
-for (const name of ['typescript', 'vite', '@vitejs/plugin-react', '@typescript/typescript-linux-x64']) {
+const tools = ['tsx', 'esbuild', 'typescript', 'vite', '@vitejs/plugin-react', '@typescript/typescript-linux-x64', '@esbuild/linux-x64'];
+for (const name of tools) {
   await assert.rejects(access(join(root, 'node_modules', name)), { code: 'ENOENT' });
 }
+const installed = JSON.parse(await readFile(join(root, 'node_modules/.package-lock.json'), 'utf8'));
+for (const [location, spec] of Object.entries(installed.packages)) {
+  const name = location.split('node_modules/').at(-1);
+  assert.ok(!spec.dev && !tools.includes(name) && !name.startsWith('@esbuild/') && !name.startsWith('@typescript/'),
+    'A development tool or dependency reached the runtime.');
+}
+for (const directory of ['apps/control/src', 'packages/core/src']) {
+  const entries = await readdir(join(root, directory), { recursive: true, withFileTypes: true });
+  assert.ok(entries.length && entries.every(entry => entry.isDirectory() || (entry.isFile() && entry.name.endsWith('.js'))),
+    'Only emitted JavaScript belongs in the runtime module tree.');
+}
+for (const path of ['apps/admin/src', 'tsconfig.json', 'apps/control/tsconfig.runtime.json']) {
+  await assert.rejects(access(join(root, path)), { code: 'ENOENT' });
+}
 assert.equal(await realpath(join(root, 'node_modules/@autosoft/core')), join(root, 'packages/core'));
-const esbuild = await import(pathToFileURL(join(root, 'node_modules/esbuild/lib/main.js')).href);
-assert.match(esbuild.transformSync('const value: number = 1;', { loader: 'ts' }).code, /const value = 1/);
-await load('packages/core/src/index.ts');
-const { createRuntime } = await load('apps/control/src/runtime.ts');
+const require = createRequire(join(root, 'package.json'));
+assert.equal(require.resolve('@autosoft/core'), join(root, 'packages/core/src/index.js'));
+await load('packages/core/src/index.js');
+const { TrustedBrokerHttp } = await load('packages/core/src/trusted-broker-http.js');
+assert.equal(typeof TrustedBrokerHttp, 'function');
+for (const path of ['main.js', 'worker-main.js']) await access(join(root, 'apps/control/src', path));
+const { createRuntime } = await load('apps/control/src/runtime.js');
 assert.equal(typeof createRuntime, 'function');
-const { JsonStore } = await load('apps/control/src/store.ts');
-const { configureDependencies } = await load('apps/control/src/dependencies.ts');
-const { createServer } = await load('apps/control/src/server.ts');
-await load('apps/control/src/messaging.ts');
+const { JsonStore } = await load('apps/control/src/store.js');
+const { configureDependencies } = await load('apps/control/src/dependencies.js');
+const { createServer } = await load('apps/control/src/server.js');
+await load('apps/control/src/messaging.js');
 assert.ok(JSON.parse(await readFile(join(root, 'models/integrations.json'), 'utf8')));
 assert.ok((await readFile(join(root, 'templates/generation-guide.md'), 'utf8')).length > 100);
 const manifest = JSON.parse(await readFile(join(root, 'apps/admin/dist/.vite/manifest.json'), 'utf8'));
@@ -65,7 +86,7 @@ try {
   assert.equal(denied.statusCode, 404);
   const catalog = await server.inject({ url: '/api/public/v1/apps', headers: { host: 'apps.fixture.invalid' } });
   assert.equal(catalog.statusCode, 503, 'Missing real publication evidence must keep the catalog unavailable.');
-  console.log('Production dependency tree, native esbuild, API health/readiness and compiled admin/portal boundaries passed; external services and image security remain separate.');
+  console.log('Production JavaScript, API health/readiness and compiled admin/portal boundaries passed. External services and image security remain separate.');
 } finally {
   await server?.close();
   await store.close();

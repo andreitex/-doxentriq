@@ -2,6 +2,40 @@
 
 ## Current package-consumption path
 
+The foundation worker refuses an existing `/usr/local/sbin/autosoft` before
+package operations. It installs the captured host command exclusively before
+storage creation and checks the content and executable mode again during
+independent verification. The worker embeds the signed read-only status helper
+in the same command. Both `sudo autosoft installation-status --json` and
+[mount recovery](company-boot-persistence.md#if-encrypted-storage-did-not-unlock)
+remain available when the main volume is locked. Inspection works even before
+the installation record exists. An interrupted write or existing
+file needs investigation. The worker never overwrites that path.
+
+The fresh engine step creates its Docker and containerd settings exclusively.
+It reads the installed containerd configuration version, writes the encrypted
+storage root and an empty import list, then checks the effective root, state
+and socket before writing the completion marker. Containerd 2.4 may include its
+built-in import pattern in a configuration dump. The on-disk input must still
+have no imports. Retain any existing settings and backups for IT review.
+
+Before creating the storage intent, the installer checks both `/etc/crypttab`
+and `/etc/fstab` for conflicting device or mount records. It appends missing
+entries with a line break if needed, syncs and reads both files back. The
+foundation verifier separately checks both records, even on a mounted system.
+When the fresh installation disables swap, it leaves an unchanged filesystem
+table alone. If active swap entries exist, it keeps an exclusive backup,
+verifies a replacement in the same directory and switches it into place
+atomically. Interrupted operations need inspection before any retry.
+
+Before the engines start, the storage guard checks that Docker live restore
+is disabled and the only custom runtime is `runsc`. It must point to
+`/usr/local/bin/runsc` with the single argument `--platform=systrap`. The
+foundation and infrastructure workers check the file and Docker's effective
+registration. Docker may include runtime status metadata. A different
+executable, missing argument or extra runtime option stops verification.
+These checks complement the separate runtime archive and binary checks.
+
 The foundation and configuration workers now share the company engine schema2
 catalog consumer. This remains a development preview: there is no eligible
 production catalog or completed clean-install acceptance. The full installer
@@ -15,14 +49,17 @@ families are refused. An omitted catalog makes the foundation entry stop before
 admission or prerequisite installation; there is no latest-package fallback.
 
 The company path currently supports execution only on an exactly matched Rocky
-profile. It requires four protected RPMs, the pinned public signing key and four
+profile. The company engine producer requires the approved
+[prerequisite profile, RPM database snapshot, independent digests and platform](company-prerequisite-admission.md#protected-external-inputs-and-worker-action).
+The installation requires four protected RPMs, the pinned public signing key and four
 payload inventories. Before installing a company RPM, the phase verifies the
 key fingerprint, signatures in a private RPM database, forbidden script/trigger
 metadata and the exact file inventory. It checks all 27 installed files, including
 the private libseccomp library, and verifies the expected ELF linkage, Docker
-group policy and enabled SELinux controls. Signed distro utility prerequisites
-can be installed before the signing-key check; a failure there is not a promise
-that the host has remained untouched. Company Debian execution is refused.
+group policy and enabled SELinux controls. The company engine phase verifies
+that the host already has its distribution prerequisites. It prepares the
+runtime startup guard before checking the RPM key, so a failed key check can
+leave that guard in place. Company Debian execution is refused.
 
 The schema2 foundation result binds the catalog and profile, package versions,
 payload hashes and provenance references. Configuration uses its own captured
@@ -91,11 +128,13 @@ model credentials or arbitrary commands. The packaged fingerprint is independent
 of the request. Existing storage evidence, output trees or admission uncertainty
 are preserved and refused by fresh setup.
 
-The original Bash process keeps the exclusive installer lock. Only the trusted
-fixed Python/OpenSSL prerequisite stage can run before release authentication,
-for a base VM lacking those tools. It uses a fixed OS package command and timeout
-and validates actual executable availability; failure leaves its stage unresolved.
-That timeout is not proof of remote or external effects being canceled. The
+The original Bash process keeps the exclusive installer lock. With the company
+engine, the prerequisite stage checks the current host twice before release
+authentication. Missing Python or OpenSSL requires a separately approved
+[runtime bootstrap](company-runtime-bootstrap.md) before generating the
+host profile. Historical deliveries without prerequisite metadata can still
+use their fixed OS package command and timeout. An interrupted package action
+requires inspection before proceeding. The
 foundation worker is the direct child of that Bash parent and holds the parent
 observer and complete schema3 authentication context across its effects. Each
 Python phase runs with `-I -B`, captured sibling files and a cleared environment.
@@ -120,7 +159,7 @@ partial trees and stage evidence. There is no automatic reconciliation or retry.
 The worker independently observes the installation identity/receipt, backing and
 LUKS mapping, exact encrypted XFS mount, Docker/containerd roots and health,
 storage/build drop-ins, bounded build tmpfs, encrypted journal, swap absence,
-retention policy, runtime archive and installed binary hashes, and all 62 captured
+retention policy, runtime archive and installed binary hashes, and all 64 captured
 source/template/config/provenance leaves. The runtime hash probe supports the
 legacy two-file archive and the exact declared five- or six-sidecar layouts;
 unknown members remain unsupported and no declared sidecar is ignored. A second
@@ -129,7 +168,7 @@ effects and the persisted tree before returning the independent acknowledgement.
 Child exit zero is insufficient. Uncertain held closes prevent completion.
 
 The worker owns a second finite read-only guard for persisted output. Both fresh
-measurement and separate verification keep all 62 leaf descriptors, the five
+measurement and separate verification keep all 64 leaf descriptors, the five
 tree directories and every ancestor open, with full-nine path/descriptor
 continuity. Directory enumeration uses those held descriptors with bounded
 counts, and content is compared to the exact closed captured catalogs. The
@@ -163,6 +202,6 @@ the global checkpoint/allocation pair, activate applications, provision models o
 identity, start backups, or assert production readiness. The [complete-source
 schema4 APIs](company-platform-source.md) are now implemented and locally
 checked; an actual signed artifact and safe seeding integration remain required.
-The 44 host sources and 10 templates do not cover the complete platform source.
+The 46 host sources and 10 templates do not cover the complete platform source.
 The original broad unsigned seed path remains unreachable in the public full-mode
 function. A real native pair adapter and installer integration remain required.

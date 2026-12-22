@@ -87,6 +87,33 @@ class SyntheticParent(R.ParentStageAuthority):
     def check(self,request,evidence):assert request==self.request and evidence==self.evidence
 
 
+def sparse_fixture_backing(root):
+    """One exact empty sparse fixture, not a 32 GiB physical allocation.
+
+    The surrounding native harness limits ordinary files to 16 MiB. Only this
+    held fresh descriptor needs a larger logical length; restore both limits
+    before the initialized-journal tests or any child process can run.
+    """
+    import resource
+    backing=root/'synthetic-backing';capacity=32*1024**3
+    limits=resource.getrlimit(resource.RLIMIT_FSIZE)
+    fd=os.open(backing,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_CLOEXEC,0o600)
+    try:
+        before=os.fstat(fd)
+        assert stat.S_ISREG(before.st_mode) and before.st_uid==before.st_gid==0 and before.st_nlink==1 and before.st_size==0
+        if limits[0]!=resource.RLIM_INFINITY and limits[0]<capacity:
+            hard=limits[1] if limits[1]==resource.RLIM_INFINITY else max(limits[1],capacity)
+            resource.setrlimit(resource.RLIMIT_FSIZE,(capacity,hard))
+        os.ftruncate(fd,capacity);os.fsync(fd);after=os.fstat(fd)
+        assert after.st_size==capacity and after.st_blocks==0 and stat.S_IMODE(after.st_mode)==0o600
+        assert (after.st_dev,after.st_ino)==(before.st_dev,before.st_ino)==(backing.lstat().st_dev,backing.lstat().st_ino)
+    finally:
+        try:resource.setrlimit(resource.RLIMIT_FSIZE,limits)
+        finally:os.close(fd)
+    assert resource.getrlimit(resource.RLIMIT_FSIZE)==limits
+    return backing
+
+
 def pair_fixture(root):
     root=Path(root);assert str(root).startswith('/srv/') and root.resolve()==root
     assert os.stat('/proc/self/ns/mnt').st_ino!=os.stat('/proc/1/ns/mnt').st_ino
@@ -106,8 +133,7 @@ def pair_fixture(root):
     build_mount=lambda path:R.S.L.builds_proof(path,command=fixed_findmnt)
     R.S.L.prepare(data,files=files,build_mount=build_mount)
     identifier='64a2a5f8-04b9-43b5-9807-122d866db1f1'
-    backing=root/'synthetic-backing';backing.touch(mode=0o600)
-    with backing.open('r+b') as f:f.truncate(32*1024**3)
+    backing=sparse_fixture_backing(root)
     key=host/'storage.key';key.write_bytes(b'synthetic-not-an-unlock-key');key.chmod(0o600)
     intent=dict(schemaVersion=1,scope=R.S.I.SCOPE,installation_id=identifier,
         directory=R.C.directory_binding(files.protected(host,directory=True)),

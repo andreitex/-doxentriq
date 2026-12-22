@@ -3,8 +3,10 @@ import ast
 from contextlib import contextmanager
 import errno
 import importlib.util
+import io
+import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import socket
 import socketserver
 import stat
@@ -15,7 +17,7 @@ import time
 import types
 import unittest
 import uuid
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.dont_write_bytecode=True
 HERE=Path(__file__).resolve().parent
@@ -37,6 +39,59 @@ def working_directory(path):
 
 
 class Tests(unittest.TestCase):
+    def test_service_mount_proof_does_not_relax_host_or_installation_checks(self):
+        runtime = Q._runtime
+        mapper = '/dev/mapper/autosoft-data'
+        class FixturePath(PurePosixPath):
+            def resolve(self, strict=False):return self
+            def stat(self):return types.SimpleNamespace(st_mode=stat.S_IFBLK,st_dev=42,st_rdev=42)
+        data = FixturePath('/srv/fixture')
+        protected = types.SimpleNamespace(st_dev=42,st_gid=0,st_mode=stat.S_IFDIR|0o700)
+        rows = {str(data):mapper+' xfs ro,nodev,nosuid,prjquota'}
+        for suffix in ('quota','runtime/storage'):
+            rows[str(data/suffix)]=mapper+'[/'+suffix+'] xfs rw,nodev,nosuid,prjquota'
+        def command(argv):
+            if argv[0]=='/usr/sbin/xfs_quota':
+                return f'Project quota state on {data} ({mapper})\n  Accounting: ON\n  Enforcement: ON\n'
+            target=argv[-1]
+            self.assertEqual(argv[:-1],['/usr/bin/findmnt','-n','-o','SOURCE,FSTYPE,OPTIONS',
+                                        '--target' if target==str(data) else '--mountpoint'])
+            return rows[target]
+        with patch.object(runtime,'Path',FixturePath), patch.object(runtime,'read_protected'), \
+             patch.object(runtime,'protected_directory',return_value=protected):
+            self.assertIs(Q.mount_proof, runtime.service_mount_proof)
+            self.assertEqual(Q.mount_proof(data, command),mapper)
+            with self.assertRaises(ValueError):runtime.mount_proof(data,command)
+            with patch.dict(rows,{str(data):mapper+' xfs rw,nodev,nosuid,prjquota'}):
+                self.assertEqual(runtime.mount_proof(data,command),mapper)
+                with self.assertRaises(ValueError):Q.mount_proof(data,command)
+            for path, row in rows.items():
+                for bad in ('',row.replace('nodev,',''),row.replace('rw','ro').replace('ro,','ro,rw,'),
+                            row.replace('xfs','tmpfs'),row.replace(mapper,'/dev/mapper/other')):
+                    with self.subTest(path=path,bad=bad),patch.dict(rows,{path:bad}),self.assertRaises(ValueError):
+                        Q.mount_proof(data,command)
+                if path!=str(data):
+                    for bad in (row.replace('[/', '[/other/'),row.replace('rw,','ro,')):
+                        with patch.dict(rows,{path:bad}),self.assertRaises(ValueError):Q.mount_proof(data,command)
+            with patch.object(protected,'st_dev',43),self.assertRaises(ValueError):Q.mount_proof(data,command)
+
+    def test_only_service_request_supplies_restricted_mount_profile(self):
+        value=dict(appId=INSTALLATION,name='documents',sizeMb=16)
+        body=json.dumps(value).encode()
+        handler=Mock(path='/v1/storage',rfile=io.BytesIO(body),wfile=io.BytesIO())
+        headers={'Authorization':['Bearer fixture'],'Content-Length':[str(len(body))]}
+        handler.headers.get_all.side_effect=headers.get
+        handler.headers.get.return_value='Bearer fixture'
+        data=Path('/srv/fixture')
+        with patch.object(Q,'TOKEN','fixture',create=True),patch.object(Q,'DATA',data,create=True), \
+             patch.object(Q,'create_storage',return_value={}) as create:
+            Q.Handler.do_POST(handler)
+            handler.send_response.assert_called_once_with(200)
+            create.assert_called_once_with(data,value,mount=Q._runtime.service_mount_proof)
+            create.reset_mock()
+            Q.provision(value)
+            create.assert_called_once_with(data,value)
+
     def test_readiness_requires_existing_open_matching_allocation_and_mount(self):
         events=[]
         class Inspection:
@@ -190,7 +245,8 @@ class Tests(unittest.TestCase):
         unit=B.quota_service_unit('/srv/doxentriq','/opt/doxentriq')
         for line in ('Type=notify','NotifyAccess=main','RuntimeDirectoryPreserve=yes',
                      'RequiresMountsFor=/srv/doxentriq','Before=docker.service autosoft.service',
-                     'ExecStartPre=/bin/bash /opt/doxentriq/scripts/storage-guard.sh',
+                     'ExecStartPre=/bin/bash /opt/doxentriq/scripts/storage-guard.sh --quota-service',
+                     'ProtectSystem=strict','ReadWritePaths=/srv/doxentriq/runtime/storage /srv/doxentriq/quota /run/autosoft',
                      'ExecStart=/usr/bin/python3 -I -B /opt/doxentriq/scripts/quota-helper.py',
                      'KillMode=mixed','SendSIGKILL=no','RestrictAddressFamilies=AF_UNIX AF_NETLINK'):
             self.assertIn(line+'\n',unit)

@@ -1,13 +1,16 @@
 # Guided private installation companion
 
 This company-produced companion connects the existing foundation, preparation
-and seven private initialization/quota stages. It is a development component,
-not a completed public installer. Public services and operational timers remain
-gated. It creates no `installation.complete` marker.
+and seven private initialization/quota stages. It is a development component.
+The default delivery stops at private setup. The company can add
+[public service startup](company-public-services.md) with `--public-services`
+and [guarded boot](company-boot-persistence.md) with `--boot-persistence`
+alongside that option. Operational timers and the `installation.complete`
+marker remain pending.
 
 The trusted company producer runs `deploy/installer/build-guided-private-package.py`
-against protected source, an independently approved engine catalog and signing
-fingerprint. It reuses the existing foundation and native-retention producers,
+against protected source, an independently approved engine catalog, signing
+fingerprint and host prerequisite records. It reuses the foundation and native-retention producers,
 captures one common preparation/quota worker, and includes the read-only status
 checker. All emitted entries and workers are root-owned mode 0400; the guided
 entry checks each exact file's size, hash, ownership, link count and ancestry.
@@ -20,6 +23,21 @@ to create the immutable request pair from storage prompts. It also verifies and
 redisplays completed inputs on a rerun without repeating prompts or operations.
 The existing protected configuration questionnaire still collects administrator
 settings and credentials later.
+
+## Prepare the target VM
+
+1. Leave `/opt/autosoft-company` absent on a fresh VM. Guided placement creates it
+   exclusively. If it already exists, preserve its contents for IT review.
+2. If a Rocky 10.3 host needs Python or OpenSSL, first complete the separately
+   authenticated [additive runtime phase](company-runtime-bootstrap.md). Its new
+   RPM packets live under `/opt/doxentriq-runtime-bootstrap`. This phase covers
+   only those runtimes and their approved dependencies.
+3. Once the host has the required packages, obtain an approved
+   [prerequisite profile and RPM database snapshot](company-prerequisite-admission.md)
+   for that exact state. The guided producer requires both files, their independent
+   SHA-256 digests and the exact platform. Its engine catalog must include that
+   platform. The installer checks the VM again before installing the engine.
+   The repository supplies no qualified host profile or production RPM packet.
 
 ## Optional authenticated delivery placement
 
@@ -34,6 +52,11 @@ sudo env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C LANG=C HOME=/ TZ=UTC \
   --fingerprint APPROVED_SIGNING_FINGERPRINT \
   --engine-catalog /absolute/approved-engine-catalog.json \
   --engine-catalog-sha256 APPROVED_CATALOG_SHA256 \
+  --prerequisite-platform rocky:10.3:x86_64 \
+  --prerequisite-profile /absolute/approved-profile.json \
+  --prerequisite-profile-sha256 APPROVED_PROFILE_SHA256 \
+  --prerequisite-snapshot /absolute/approved-snapshot.json \
+  --prerequisite-snapshot-sha256 APPROVED_SNAPSHOT_SHA256 \
   --request-defaults /absolute/request-defaults.json \
   --request-defaults-sha256 APPROVED_DEFAULTS_SHA256 \
   --public-key /absolute/company-signing-public-key.pem \
@@ -47,11 +70,19 @@ The original guided package stays in `delivery`; the separate output contains
 `doxentriq-place-guided.sh`. The JSON result includes each output's hashes and
 `deliveryReceiptSha256` for `guided-delivery.txt`.
 
+The example uses the upstream gVisor download. For an approved
+[company runtime archive](company-runtime-artifacts.md), also provide
+`--runtime-artifact-descriptor FILE` and `--runtime-artifact-descriptor-sha256 SHA256`.
+The descriptor must match the prerequisite platform and the version and
+SHA-512 checksum in the guided request defaults. Stage the archive after
+placement and before installation.
+
 Before executing the placer on the target VM, IT must independently authenticate
 that executable and obtain the approved delivery receipt hash through a trusted
 company channel. A hash or receipt supplied only by the same unverified delivery
-does not establish trust. Keep the delivered directory root-owned mode 0700,
-its eleven files root-owned mode 0400, and its ancestry protected. Use absolute
+does not establish trust. Keep the delivered directory and its `prerequisites`
+subdirectory root-owned mode 0700. Keep all thirteen files root-owned mode 0400
+and protect their parent directories. Use absolute
 paths without spaces, outside `/opt/autosoft-company`:
 
 ```sh
@@ -75,7 +106,8 @@ operation to force progress.
 
 This is delivery placement only. It installs no packages or Python, runs no
 foundation prerequisites, and starts no platform services. The setup-input
-wizard still needs Python 3; signed source bundles and approved host-package
+wizard needs the [approved Python runtime](company-prerequisite-admission.md)
+for the exact target. Signed source bundles and approved host-package
 files still need separate authenticated delivery. The complete installer and
 native clean-install/reboot/failed-unlock acceptance remain unfinished. Portable
 producer checks do not establish native placement qualification.

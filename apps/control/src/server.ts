@@ -12,7 +12,7 @@ import { evaluateReleaseGate, releaseArtifactHash, hashArtifact, redact } from '
 import type { AppRecord, ApprovalRecord, ConnectionRecord, JobRecord, Principal, RecoveryGrant } from '../../../packages/core/src/types.ts';
 import type { Config } from './config.ts';
 import type { Store, State } from './store.ts';
-import { event, enqueue, notify } from './store.ts';
+import { event, enqueue, notify, checkStoreReadiness } from './store.ts';
 import { installAuth, requireOwner } from './auth.ts';
 import { budgetSummary, budgetChangeHash, currentMonth, modelBillingReviewRequired, ModelBillingHoldError, type BudgetChange } from './budget.ts';
 import type { EngineDependencies } from './engine.ts';
@@ -110,7 +110,7 @@ export async function createServer(config: Config, store: Store, dependencies: E
   await installMetrics(server, store, config);
   server.get('/api/auth/check', async (request, reply) => { reply.header('x-auth-user', request.principal!.id); return { authorized: true }; });
   server.get('/healthz', async () => ({ status: 'ok' }));
-  server.get('/readyz', async (_request, reply) => { try { await store.read(state => state.nextEventId); return { status: 'ready', storage: store.mode, auth: config.authMode }; } catch { return reply.status(503).send({ status: 'unavailable', storage: store.mode }); } });
+  server.get('/readyz', async (_request, reply) => { try { await checkStoreReadiness(store); return { status: 'ready', storage: store.mode, auth: config.authMode }; } catch { return reply.status(503).send({ status: 'unavailable', storage: store.mode }); } });
   installPortalListingRoutes(server, store, config);
   server.get('/api/public/v1/apps', async (_request, reply) => { reply.header('Cache-Control', 'no-store'); return publicCatalog(store, config, dependencies); });
   server.get('/api/v1/apps', async () => ({ apps: await store.read(state => Object.values(state.apps).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) }));

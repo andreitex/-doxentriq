@@ -15,13 +15,20 @@ from pathlib import Path
 import re
 import sys
 import time
+import zlib
 from types import ModuleType
 
 PACKAGE = None  # @NATIVE_RETENTION_PACKAGE@
 HOST_TOOL_CATALOG = None  # @COMPANY_HOST_TOOL_CATALOG@
 HOST_PACKAGE_CATALOG = None  # @COMPANY_HOST_PACKAGE_CATALOG@
 HOST_ENGINE_CATALOG = None  # @COMPANY_HOST_ENGINE_CATALOG@
+PUBLIC_SERVICES_ENABLED = False  # @PUBLIC_SERVICES_ENABLED@
+BOOT_PERSISTENCE_ENABLED = False  # @BOOT_PERSISTENCE_ENABLED@
+ACME_TOOL_INPUTS = None  # @COMPANY_ACME_TOOL_INPUTS@
 STAGES = ('company-platform-store', 'company-source-materialize')
+MAX_DELIVERY = 1024 * 1024
+MAX_PACKED_DELIVERY = MAX_DELIVERY + 1024
+MAX_PROGRAM = 131072
 
 
 def require(value, reason='native-retention-unavailable'):
@@ -33,24 +40,70 @@ def sha(raw): return hashlib.sha256(raw).hexdigest()
 def canonical(value): return (json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False)+'\n').encode('ascii')
 
 
+def decode_capture(value, pin, *, compressed, maximum):
+    """Decode one bounded capture; the original content pin remains authoritative."""
+    require(type(pin) is dict and set(pin) == {'bytes', 'sha256'})
+    require(type(pin['bytes']) is int and 0 < pin['bytes'] <= maximum
+            and type(pin['sha256']) is str and re.fullmatch('[a-f0-9]{64}', pin['sha256']) is not None)
+    if compressed:
+        require(type(value) is dict and set(value) == {'encoding', 'bytes', 'sha256', 'base64'}
+                and value['encoding'] == 'zlib-base64')
+        require(type(value['bytes']) is int and 0 < value['bytes'] <= maximum+1024
+                and type(value['sha256']) is str and re.fullmatch('[a-f0-9]{64}', value['sha256']) is not None)
+        encoded, cap = value['base64'], value['bytes']
+    else:
+        encoded, cap = value, pin['bytes']
+    require(type(encoded) is str and 0 < len(encoded) <= 4*((cap+2)//3))
+    raw = base64.b64decode(encoded, validate=True)
+    require(0 < len(raw) <= cap)
+    if compressed:
+        require(len(raw) == value['bytes'] and sha(raw) == value['sha256'])
+        decoder = zlib.decompressobj()
+        try:
+            raw = decoder.decompress(raw, pin['bytes']+1)
+        except zlib.error as error:
+            raise ValueError('invalid-compressed-delivery') from error
+        # Never flush an unbounded stream or accept a concatenated/trailing one.
+        require(decoder.eof and not decoder.unused_data and not decoder.unconsumed_tail)
+    require(len(raw) == pin['bytes'] and sha(raw) == pin['sha256'])
+    return raw
+
+
+def decode_delivery(value, pin, *, compressed):
+    return decode_capture(value, pin, compressed=compressed, maximum=MAX_DELIVERY)
+
+
+def decode_program(row, *, compressed_allowed):
+    require(type(row) is dict)
+    if set(row) == {'bytes', 'sha256', 'base64'}:
+        return decode_capture(row['base64'], {k: row[k] for k in ('bytes', 'sha256')},
+                              compressed=False, maximum=MAX_PROGRAM)
+    require(compressed_allowed is True and set(row) == {'bytes', 'sha256', 'encoding', 'payload'}
+            and row['encoding'] == 'zlib-base64' and type(row['payload']) is dict
+            and set(row['payload']) == {'bytes', 'sha256', 'base64'})
+    return decode_capture(dict(encoding='zlib-base64', **row['payload']),
+                          {k: row[k] for k in ('bytes', 'sha256')}, compressed=True, maximum=MAX_PROGRAM)
+
+
 def load_package(package=PACKAGE):
-    require(type(package) is dict and set(package) == {'programs', 'delivery', 'authentication'})
-    captured = {}
-    for name, row in package['programs'].items():
-        require(type(name) is str and re.fullmatch('[a-z_]+', name) is not None
-                and set(row) == {'bytes', 'sha256', 'base64'})
-        raw = base64.b64decode(row['base64'], validate=True)
-        require(0 < len(raw) <= 131072 and len(raw) == row['bytes'] and sha(raw) == row['sha256'])
-        captured[name] = raw
-    require(set(captured) == {'cli', 'delivery', 'record', 'store', 'crypto', 'station', 'request', 'records',
+    require(type(package) is dict)
+    legacy = set(package) == {'programs', 'delivery', 'authentication'}
+    require(legacy or (set(package) == {'schemaVersion', 'programs', 'delivery', 'authentication'}
+            and type(package['schemaVersion']) is int and package['schemaVersion'] in (2, 3)))
+    expected_programs = {'cli', 'delivery', 'record', 'store', 'crypto', 'station', 'request', 'records',
                               'configuration', 'configuration_worker', 'repository_io', 'repository_worker',
                               'runtime_pair_parent', 'runtime_pair_worker', 'stored_startup', 'startup_worker', 'preparation_handoff',
                               'render_io', 'render_commands', 'render_verify', 'render_worker',
                               'host_tool_profiles', 'host_packages', 'host_package_runtime', 'foundation_worker',
-                              'engine_packages', 'engine_native', 'engine_elf', 'infrastructure_host', 'infrastructure_policy', 'infrastructure_io', 'infrastructure_transport', 'infrastructure_probe', 'infrastructure_commands', 'infrastructure_evidence', 'infrastructure_verify', 'infrastructure_predecessor', 'infrastructure_worker', 'identity_io', 'identity_commands', 'identity_evidence', 'identity_split', 'identity_worker', 'identity_predecessor', 'quota_units', 'quota_service', 'quota_worker'})
-    delivery = base64.b64decode(package['delivery'], validate=True)
+                              'engine_packages', 'engine_native', 'engine_elf', 'infrastructure_host', 'infrastructure_policy', 'infrastructure_io', 'infrastructure_transport', 'infrastructure_probe', 'infrastructure_commands', 'infrastructure_evidence', 'infrastructure_verify', 'infrastructure_predecessor', 'infrastructure_worker', 'identity_io', 'identity_commands', 'identity_evidence', 'identity_split', 'identity_worker', 'identity_predecessor', 'quota_units', 'quota_service', 'quota_worker',
+                              'public_policy','public_io','public_probe','public_commands','public_worker','boot_runtime','boot_worker'}
+    acme_programs={'acme_authority','acme_certificates','acme_lifecycle','acme_storage','acme_profile','acme_tools','acme_commands','acme_io','acme_render'}
+    require(type(package['programs']) is dict and set(package['programs']) in (expected_programs,expected_programs|acme_programs,
+        expected_programs|acme_programs|{'acme_renewal'}))
+    captured = {name: decode_program(row, compressed_allowed=not legacy and package['schemaVersion'] == 3)
+                for name, row in package['programs'].items()}
     auth = dict(package['authentication'])
-    require(len(delivery) == auth['delivery_pin']['bytes'] and sha(delivery) == auth['delivery_pin']['sha256'])
+    delivery = decode_delivery(package['delivery'], auth['delivery_pin'], compressed=not legacy)
     auth['bootstrap_records'] = {path: base64.b64decode(raw, validate=True) for path, raw in auth['bootstrap_records'].items()}
     modules = {}
     # Validate every byte capture before executing any of them. The whole
@@ -134,7 +187,9 @@ def main(argv=None):
         'render-action', 'render-ready', 'render-configuration', 'verify-render',
         'infrastructure-action','infrastructure-ready','initialize-private-infrastructure','verify-private-infrastructure',
         'identity-action','provision-initial-identity','verify-initial-identity',
-        'quota-action','activate-private-quota','verify-private-quota'))
+        'quota-action','activate-private-quota','verify-private-quota',
+        'public-services-action','activate-public-services','verify-public-services',
+        'boot-persistence-action','enable-boot-persistence','verify-boot-persistence'))
     p.add_argument('--request', required=True)
     p.add_argument('--stage', choices=STAGES)
     p.add_argument('--parent', nargs=7)
@@ -157,7 +212,16 @@ def main(argv=None):
             a.parent,a.predecessor,a.guided_package_sha,host_catalogs=host_catalogs())
         return
     require(a.predecessor is None and a.guided_package_sha is None)
-    for label in ('infrastructure_worker','identity_worker','quota_worker'):
+    if a.command in modules['public_worker'].COMMANDS:
+        require(PUBLIC_SERVICES_ENABLED is True,'this-company-package-is-private-only')
+    if a.command in modules['boot_worker'].COMMANDS:
+        require(PUBLIC_SERVICES_ENABLED is True and BOOT_PERSISTENCE_ENABLED is True,'this-company-package-does-not-enable-boot')
+        require(a.stage is None and not a.persist)
+        worker_raw=S.read_protected(Path(__file__),2*1024**2)
+        modules['public_worker'].run(a.command,modules,delivery,auth,request,request_raw,sha(worker_raw),a.parent,
+            host_tool_binding=host_tool_binding,acme_tool_inputs=ACME_TOOL_INPUTS)
+        return
+    for label in ('infrastructure_worker','identity_worker','quota_worker','public_worker'):
         if a.command in modules[label].COMMANDS:
             require(a.stage is None and not a.persist)
             worker_raw=S.read_protected(Path(__file__),2*1024**2)
@@ -166,8 +230,9 @@ def main(argv=None):
     if a.command in ('render-action','render-ready','render-configuration','verify-render'):
         require(a.stage is None and not a.persist)
         worker_raw = S.read_protected(Path(__file__), 2 * 1024 ** 2)
+        render_options={'acme_tool_inputs':ACME_TOOL_INPUTS,'host_tool_binding':host_tool_binding}if 'acme_authority'in modules else{}
         modules['render_worker'].run(a.command, modules, delivery, auth, request,
-            request_raw, sha(worker_raw), a.parent)
+            request_raw, sha(worker_raw), a.parent,**render_options)
         return
     if a.command in ('continuation-ready', 'startup-action', 'inspect-stored-startup', 'verify-stored-startup'):
         require(a.stage is None and not a.persist)

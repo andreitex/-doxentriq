@@ -98,7 +98,7 @@ class Tests(unittest.TestCase):
     def test_real_platform_workspace_is_excluded_without_exposing_its_identity(self):
         root=Path(__file__).resolve().parents[1]
         selected,excluded=M.payload(json.loads((root/'package-lock.json').read_text()),json.loads((root/'models/platform-reviewed-public-npm.json').read_text()))
-        self.assertEqual(len(selected),279);self.assertEqual(excluded,3)
+        self.assertEqual(len(selected),285);self.assertEqual(excluded,3)
         self.assertNotIn('autosoft',json.dumps(selected));self.assertNotIn('packages/core',json.dumps(selected))
     def test_v1_catalog_cannot_silently_exclude_workspace_links(self):
         lock,catalog=self.fixture();catalog=dict(schemaVersion=1,publicPackages=['react'])
@@ -106,7 +106,7 @@ class Tests(unittest.TestCase):
     def test_real_dms_lock_matches_reviewed_public_inventory(self):
         root=Path(__file__).resolve().parents[1]
         selected,excluded=M.payload(json.loads((root/'templates/dms/package-lock.json').read_text()),json.loads((root/'models/dms-reviewed-public-npm.json').read_text()))
-        self.assertEqual(len(selected),85);self.assertEqual(excluded,1);self.assertFalse(any(name.startswith('@autosoft/') for name in selected))
+        self.assertEqual(len(selected),91);self.assertEqual(excluded,1);self.assertFalse(any(name.startswith('@autosoft/') for name in selected))
 
 
 if __name__=='__main__':unittest.main()

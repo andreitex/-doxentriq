@@ -54,6 +54,32 @@ out of band. The package captures the existing original FullCli, full package,
 signed-source verifier, parent verifier, completed-record reader and exclusive
 `executed.json` writer, plus the concrete native station.
 
+New packages use a schema3 envelope with compressed delivery and selected ACME
+program captures. The loader bounds
+the encoded and compressed input before decoding, limits decompression to the
+authenticated original size, and verifies both the compressed checksum and the
+original source checksum. Truncated streams, trailing or concatenated data,
+unknown formats and excessive expansion are refused before any packaged program
+is executed. It checks the exact program inventory and authenticates all captures
+before loading any of them. Schema1 uncompressed packages and schema2 compressed
+deliveries remain supported; only schema3 permits compressed program captures.
+The existing 2 MiB worker, 1 MiB decoded-delivery and 128 KiB per-program limits
+remain unchanged.
+
+On December 1, all 72 affected Linux checks passed, including 14 compression
+checks and actual native, guided, public-service and boot package assembly.
+The subsequent retained ACME renewal integration passed 134 distinct component
+checks across two Linux runs, after correcting a test fixture's service-file
+binding. The original failure and its 32 passing cases remain recorded; the
+successor passed the remaining 102 cases. Production checks were unchanged.
+The schema3 package generated with an inert test catalog, public services,
+boot persistence and the renewal adapter measured 1,520,674 bytes, leaving
+576,478 bytes within the worker limit. The earlier capacity regression remains
+recorded separately.
+Its parent shell still has only 52 bytes of spare capacity and
+needs separate factoring before additional stages are added. These measurements
+do not qualify a production catalog or a complete installation.
+
 ## Entry and parent contract
 
 The companion Bash entry embeds the original admission-lock implementation and

@@ -17,6 +17,7 @@ RECORD_MAX = 4096
 PROC_MAX = 16384
 SESSION_MAX = 1024
 STAGE_MAX = 64
+ANON_PIDFD = (0x09041934, 'anon_inode:[pidfd]')
 SCOPE = 'HELD_INSTALLER_PARENT_EVIDENCE_ONLY'
 FIELDS = ('st_dev', 'st_ino', 'st_mode', 'st_uid', 'st_gid', 'st_nlink',
           'st_size', 'st_mtime_ns', 'st_ctime_ns')
@@ -315,6 +316,15 @@ class NativeSystem:
     def pidfd(self, pid):
         return os.pidfd_open(pid, 0)
 
+    def pidfd_profile(self, pid, fd):
+        require(self.proc_fd is not None and os.getpid() == pid)
+        target = os.readlink(f'{pid}/fd/{fd}', dir_fd=self.proc_fd)
+        magic = self.filesystem(fd)
+        require(type(target) is str and 0 < len(target) <= 128)
+        require(type(magic) is int and magic > 0)
+        require(magic != ANON_PIDFD[0] or target == ANON_PIDFD[1])
+        return magic, target
+
     def alive(self, fd):
         poller = select.poll()
         poller.register(fd, select.POLLIN | select.POLLHUP | select.POLLERR)
@@ -385,6 +395,7 @@ class HeldParent:
         self.pidfd_metadata = self.system.fstat(self.pid_fd)
         require(type(self.pidfd_metadata) is Metadata)
         self.pidfd_metadata.validate()
+        self.pidfd_profile = self._pidfd_profile()
         self.pidfd_binding = pidfdinfo(self.system.descriptor_info(initial[0], self.pid_fd), self.pidfd_metadata, self.arguments.parent_pid)
         self._pidfd_guard()
         parent_directory, target = self.system.parent_descriptor(self.arguments.parent_pid, self.arguments.directory_fd)
@@ -450,10 +461,31 @@ class HeldParent:
         self.live = True
         return self.check()
 
+    def _pidfd_profile(self):
+        if self.injected is not False or type(self.system) is not NativeSystem:
+            return None
+        proc, expected, _ = self.directories['/proc']
+        require(self.system.proc_fd == proc and self.system.cloexec(proc))
+        require(self.system.filesystem(proc) == 0x9fa0 and self.system.fstat(proc).directory() == expected.directory())
+        return self.system.pidfd_profile(self.identity[0], self.pid_fd)
+
+    def _pidfd_stat_guard(self):
+        require(self.system.cloexec(self.pid_fd) and self._pidfd_profile() == self.pidfd_profile)
+        current = self.system.fstat(self.pid_fd)
+        require(type(current) is Metadata)
+        current.validate()
+        if self.pidfd_profile == ANON_PIDFD:
+            # Older Linux kernels share the anonymous inode across unrelated descriptors.
+            require(all(getattr(current, field) == getattr(self.pidfd_metadata, field)
+                        for field in FIELDS if field not in ('st_mtime_ns', 'st_ctime_ns')))
+        else:
+            require(current == self.pidfd_metadata)
+
     def _pidfd_guard(self):
-        require(self.system.cloexec(self.pid_fd) and self.system.fstat(self.pid_fd) == self.pidfd_metadata)
+        self._pidfd_stat_guard()
         require(pidfdinfo(self.system.descriptor_info(self.identity[0], self.pid_fd), self.pidfd_metadata, self.arguments.parent_pid) == self.pidfd_binding)
-        require(self.system.fstat(self.pid_fd) == self.pidfd_metadata and self.system.alive(self.pid_fd))
+        self._pidfd_stat_guard()
+        require(self.system.alive(self.pid_fd))
 
     def _check(self):
         require(self.live)

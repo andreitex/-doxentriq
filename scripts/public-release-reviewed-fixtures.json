@@ -1,7 +1,7 @@
 [
   {
     "path": "apps/admin/test/portal.test.tsx",
-    "sha256": "2f106d22619f0e69fde30c113bda5454acee6b7d12ac46176611eaefd683d84e",
+    "sha256": "6bb41061fbe7ded5b75c119525f9650f9c38d6f6b82e0e84e3ec2e84e70111d4",
     "code": "credential_url",
     "reason": "Synthetic credential-bearing URL used only in a rejection/redaction test; reviewed source contains no production credential."
   },
@@ -31,7 +31,7 @@
   },
   {
     "path": "apps/control/test/integration-research.test.ts",
-    "sha256": "05fb8a73c2b6be7742b009ba0046b1637d0b9dc8dcfdd0c225cb56f67dc20ee2",
+    "sha256": "cbbaee91f1e11fa9e8433836a3f443b6d83da0d1ecc5f9a29750978697870613",
     "code": "credential_url",
     "reason": "Synthetic credential-bearing URL used only in a rejection/redaction test; reviewed source contains no production credential."
   },
@@ -88,5 +88,47 @@
     "sha256": "0417255ff7c8b86d645812dd45b6f2dedfef8ca92f555bc3371a65c52e9ab1f8",
     "code": "credential_url",
     "reason": "Exact reviewed renderer integration preserves Redis/RabbitMQ URL templates composed only from protected runtime credential variables. AST comparison limits changes to certificates, realm and render; it preserves the reviewed identity caller. No literal credential is present in either URL. Complete public history scanning remains mandatory."
+  },
+  {
+    "path": "scripts/bootstrap.py",
+    "sha256": "46bbdabd008f39e2eb425a9354ef9e3305dd54c9aa635da92058daa71fbbd72c",
+    "code": "credential_url",
+    "reason": "AST review after the boot table changes confirmed two unchanged credential URL templates for Redis and RabbitMQ. Each uses one variable populated by secret(). Neither contains a literal credential. Other secret checks and public history review remain required."
+  },
+  {
+    "path": "scripts/bootstrap.py",
+    "sha256": "b21c8a6c2bbbabf8a6a0b155fd5ce012557719c52cb586efbef72c50a75ad901",
+    "code": "credential_url",
+    "reason": "Compared both URL syntax trees with the reviewed 46bbdabd source after the boot, archive and probe deadline changes. The unchanged Redis and RabbitMQ templates interpolate redis_password and rmq_password at installation. No literal credential appears in either URL."
+    },
+    {
+      "path": "scripts/bootstrap.py",
+      "sha256": "bf53a3465d1c7bc26f8cb4ef8d555763f4777bf8fe61cfac83a4b58c28a602f8",
+      "code": "credential_url",
+      "reason": "Only the quota service renderer and journal setup functions changed from b21c8a6c. Both credential URL syntax trees are unchanged. They interpolate the runtime redis_password and rmq_password variables and contain no literal credentials."
+  },
+  {
+    "path": "scripts/bootstrap.py",
+    "sha256": "0785d6774d78abded34b1925f0216f0100aecb25327943b255f463d76b6a2a0d",
+    "code": "credential_url",
+    "reason": "Compared with 45afadcf, only mountpoint and marker durability in initialize_storage changed. The Redis and RabbitMQ URLs still interpolate runtime values with no literal credential."
+  },
+  {
+    "path": "scripts/bootstrap.py",
+    "sha256": "fb2fbb9dd72831452d175f47126c6a6f930b055a718fa3f0d500af68793d079e",
+    "code": "credential_url",
+    "reason": "Compared both URL syntax trees against 0785d677 after the community monitoring changes. Both still interpolate the runtime Redis and RabbitMQ passwords. Neither template contains a literal credential."
+  },
+  {
+    "path": "scripts/bootstrap.py",
+    "sha256": "3419d72c425cd6bb397c4969f520ec9d67fbd1c6fe3cddf267652db6a712ab73",
+    "code": "credential_url",
+    "reason": "After the proxy checks changed, both URL templates were compared with fb2fbb9d. They still use the runtime Redis and RabbitMQ password variables. Neither contains a literal credential."
+  },
+  {
+    "path": "scripts/bootstrap.py",
+    "sha256": "22cf1990ca553edc2c939da9d289f9c0b67eaa05c01a5cf5d0ad959cdc512533",
+    "code": "credential_url",
+    "reason": "Compared both URL syntax trees with 3419d72c after setting Keycloak service account scopes. Both still use the Redis and RabbitMQ password variables. Neither URL contains a literal credential."
   }
 ]

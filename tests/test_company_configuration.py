@@ -5,10 +5,13 @@ claim a real encrypted installation, native parent activation or reboot.
 """
 import copy
 import importlib.util
+import contextlib
+import io
 import os
 from pathlib import Path
 import sys
 import unittest
+import warnings
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,6 +121,87 @@ class WizardTests(unittest.TestCase):
             f.ns['configure'](W.Data(f.data), W.ARGS[1], host_directory=f.host, files=f.files,
                 captured_release=captured(), answers={'Unexpected': 'value'})
         self.assertEqual(f.prompts, []); self.assertEqual(f.secret_writes, [])
+
+
+class QuestionnaireTests(unittest.TestCase):
+    def collect(self, replacements=None, secret=None):
+        replacements = {key: iter(values) for key, values in (replacements or {}).items()}
+        calls = []
+        defaults = {'Administrative HTTPS URL': 'https://admin.example.invalid',
+                    'Applications HTTPS base URL': 'https://apps.example.invalid'}
+        def prompt(text):
+            label = text[:-2].split(' [', 1)[0]
+            calls.append(label)
+            if label in replacements:
+                return next(replacements[label])
+            return defaults.get(label, '')
+        output = io.StringIO()
+        with patch('builtins.input', side_effect=prompt), \
+                patch.object(Q.getpass, 'getpass', side_effect=secret or (lambda text: 'synthetic-secret')), \
+                contextlib.redirect_stdout(output):
+            answers = Q.collect_answers()
+        return answers, calls, output.getvalue()
+
+    def test_invalid_fields_retry_without_discarding_previous_answers(self):
+        answers, calls, output = self.collect({
+            'Administrative HTTPS URL': ['http://admin.invalid', 'https://admin.example.invalid'],
+            'Applications HTTPS base URL': ['https://ADMIN.example.invalid:443/',
+                                            'https://apps.example.invalid'],
+            'Identity HTTPS URL': ['https://apps.example.invalid', ''],
+            'Certificate mode: selfsigned/route53/gcloud/cpanel': ['unknown', ''],
+            'SSO providers: none/microsoft/google/both': ['invalid', ''],
+            'Per-job API spending limit USD': ['-1', 'NaN', 'Infinity', '1e999', '2.50'],
+            'Monthly API spending limit USD': ['zero', '0', '30'],
+        })
+        self.assertEqual(answers['Identity HTTPS URL'], 'https://auth.apps.example.invalid')
+        self.assertEqual(answers['Per-job API spending limit USD'], '2.50')
+        self.assertEqual(answers['Monthly API spending limit USD'], '30')
+        self.assertEqual(calls.count('Administrative HTTPS URL'), 2)
+        self.assertEqual(calls.count('Applications HTTPS base URL'), 2)
+        self.assertEqual(output.count('Please try again.'), 11)
+        self.assertIn('distinct HTTPS URL', output)
+        self.assertIn('finite USD amount', output)
+
+    def test_bad_url_shapes_and_pasted_credentials_are_never_echoed(self):
+        with_userinfo = 'https://' + 'user:never-echo-this' + '@admin.invalid'
+        invalid = [with_userinfo, 'https://[broken',
+                   'https://admin.invalid:bad', 'https://admin.invalid:0',
+                   'https://admin.invalid:65536', 'https://admin.invalid/path',
+                   'https://admin.invalid?token=never-echo-this', 'https://admin.invalid#fragment']
+        answers, calls, output = self.collect({'Administrative HTTPS URL': invalid + ['https://admin.example.invalid']})
+        self.assertEqual(calls.count('Administrative HTTPS URL'), len(invalid) + 1)
+        self.assertNotIn('never-echo-this', output)
+        self.assertNotIn('synthetic-secret', output)
+        self.assertEqual(answers['OpenAI API key (optional)'], 'synthetic-secret')
+
+    def test_invalid_secret_retries_only_through_protected_prompt(self):
+        secret_values = iter(['synthetic\0private', 'accepted-private', ''])
+        answers, calls, output = self.collect(secret=lambda text: next(secret_values))
+        self.assertEqual(answers['OpenAI API key (optional)'], 'accepted-private')
+        self.assertNotIn('OpenAI API key (optional)', calls)
+        self.assertNotIn('private', output)
+        self.assertIn('without control characters', output)
+
+    def test_both_model_keys_missing_retry_before_native_configuration(self):
+        secrets = iter(['', '', '', 'synthetic-anthropic-key'])
+        answers, calls, output = self.collect(secret=lambda text: next(secrets))
+        self.assertEqual(answers['OpenAI API key (optional)'], '')
+        self.assertEqual(answers['Anthropic API key (optional)'], 'synthetic-anthropic-key')
+        self.assertEqual(calls.count('Administrative HTTPS URL'), 1)
+        self.assertEqual(calls.count('Company-approved model catalog JSON path'), 1)
+        self.assertIn('At least one model API key is required', output)
+        self.assertNotIn('synthetic-anthropic-key', output)
+
+    def test_interrupt_eof_and_unprotected_secret_terminal_stop_collection(self):
+        for error in (EOFError, KeyboardInterrupt):
+            with self.subTest(error=error), patch('builtins.input', side_effect=error):
+                with self.assertRaises(error):
+                    Q.collect_answers()
+        def unavailable(text):
+            warnings.warn('No protected terminal', Q.getpass.GetPassWarning)
+            self.fail('Unprotected input must not be consumed')
+        with self.assertRaises(Q.getpass.GetPassWarning):
+            self.collect(secret=unavailable)
 
 
 class StageTests(unittest.TestCase):

@@ -6,6 +6,8 @@ const MAX_INPUT = 64 * 1024;
 const MAX_RESPONSE = 1024 * 1024;
 const REQUEST_MS = 15000;
 const OPERATION_MS = 120000;
+const SERVICE_DEFAULT_SCOPES = Object.freeze(['basic', 'roles', 'kc-admin-api']);
+const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 
 export class IdentityProvisioningError extends Error {}
 
@@ -77,6 +79,32 @@ function transport(fetchImpl, operationSignal) {
   };
 }
 
+// Read actual assignments, not the creation payload or the realm's available scopes.
+// Service credentials use client_credentials without a requested scope. The browser
+// client must not be able to request admin API access, even as an optional scope.
+async function checkClientScopes(get, realm, clientId, browser = false) {
+  const refuse = () => { throw new IdentityProvisioningError('Identity client scope policy differs; company review required'); };
+  if (!uuid(clientId)) refuse();
+  for (const kind of browser ? ['default', 'optional'] : ['default']) {
+    const rows = await get(realm + '/clients/' + clientId + '/' + kind + '-client-scopes');
+    // Validate the entire list before using its IDs in requests. At most 16 lookups
+    // per browser list or three per service, under the same operation deadline.
+    if (!Array.isArray(rows) || rows.length > 16 || !rows.every(row => uuid(row?.id)
+      && typeof row.name === 'string' && row.name && row.name.trim() === row.name
+      && (!Object.hasOwn(row, 'protocol') || row.protocol === 'openid-connect'))) refuse();
+    const names = new Set(rows.map(row => row.name));
+    if (names.size !== rows.length || new Set(rows.map(row => row.id)).size !== rows.length) refuse();
+    if (browser ? names.has('kc-admin-api')
+      : names.size !== SERVICE_DEFAULT_SCOPES.length || !SERVICE_DEFAULT_SCOPES.every(name => names.has(name))) refuse();
+    // Keycloak 26.8.3 can return only id and name for an assigned scope.
+    for (const row of rows) {
+      if (Object.hasOwn(row, 'protocol')) continue;
+      const scope = await get(realm + '/client-scopes/' + row.id);
+      if (scope?.id !== row.id || scope.name !== row.name || scope.protocol !== 'openid-connect') refuse();
+    }
+  }
+}
+
 export async function runProvisioning(config, { fetchImpl = fetch, output = console.log, operationSignal = AbortSignal.timeout(OPERATION_MS) } = {}) {
   validateConfig(config);
   const call = transport(fetchImpl, operationSignal);
@@ -133,12 +161,16 @@ if (config.action === 'recover-owner') {
   output(JSON.stringify({ ownerSubject: owner.id, passwordReset: true, totpReset: config.resetTotp === true, removedTotpCredentials: config.resetTotp === true ? otp.length : 0, removedRecoveryCredentials: config.resetTotp === true ? recovery.length : 0, recoveryEnrollmentRequired: configureRecovery, sessionsInvalidated: true, requiredActions }));
   return;
 }
-const clients = await call('/admin/realms/master/clients?clientId=autosoft-provisioner', {}, token);
-let client = clients[0];
-if (!client) {
-  await call('/admin/realms/master/clients', { method: 'POST', body: JSON.stringify({ clientId: 'autosoft-provisioner', enabled: true, protocol: 'openid-connect', publicClient: false, secret: config.provisionerSecret, standardFlowEnabled: false, directAccessGrantsEnabled: false, serviceAccountsEnabled: true, fullScopeAllowed: true }), expectedStatus: 201 }, token);
-  client = (await call('/admin/realms/master/clients?clientId=autosoft-provisioner', {}, token))[0];
+const get = path => call('/admin/realms/' + path, {}, token);
+const listProvisioner = () => get('master/clients?clientId=autosoft-provisioner');
+let clients = await listProvisioner();
+if (Array.isArray(clients) && clients.length === 0) {
+  await call('/admin/realms/master/clients', { method: 'POST', body: JSON.stringify({ clientId: 'autosoft-provisioner', enabled: true, protocol: 'openid-connect', publicClient: false, secret: config.provisionerSecret, standardFlowEnabled: false, directAccessGrantsEnabled: false, serviceAccountsEnabled: true, fullScopeAllowed: true, defaultClientScopes: SERVICE_DEFAULT_SCOPES }), expectedStatus: 201 }, token);
+  clients = await listProvisioner();
 }
+if (!Array.isArray(clients) || clients.length !== 1 || clients[0]?.clientId !== 'autosoft-provisioner') throw new IdentityProvisioningError('Exact protected provisioner unavailable');
+const client = clients[0];
+await checkClientScopes(get, 'master', client.id);
 const account = await call(`/admin/realms/master/clients/${client.id}/service-account-user`, {}, token);
 const role = await call('/admin/realms/master/roles/create-realm', {}, token);
 await call(`/admin/realms/master/users/${account.id}/role-mappings/realm`, { method: 'POST', body: JSON.stringify([role]) }, token);
@@ -149,12 +181,13 @@ if (config.directoryReaderSecret) {
   if (typeof config.directoryReaderSecret !== 'string' || config.directoryReaderSecret.length < 32) throw new IdentityProvisioningError('Protected directory reader credential is invalid');
   const found = await call(`${realm}/clients?clientId=${readerName}`, {}, token);
   if (found.length > 1) throw new IdentityProvisioningError('Directory reader identity is ambiguous');
-  const desired = { clientId: readerName, enabled: true, protocol: 'openid-connect', publicClient: false, secret: config.directoryReaderSecret, standardFlowEnabled: false, directAccessGrantsEnabled: false, implicitFlowEnabled: false, serviceAccountsEnabled: true, fullScopeAllowed: false, attributes: { 'autosoft.directory-reader': '1' } };
+  const desired = { clientId: readerName, enabled: true, protocol: 'openid-connect', publicClient: false, secret: config.directoryReaderSecret, standardFlowEnabled: false, directAccessGrantsEnabled: false, implicitFlowEnabled: false, serviceAccountsEnabled: true, fullScopeAllowed: false, defaultClientScopes: SERVICE_DEFAULT_SCOPES, attributes: { 'autosoft.directory-reader': '1' } };
   if (!found.length) await call(`${realm}/clients`, { method: 'POST', body: JSON.stringify(desired) }, token);
   const readers = await call(`${realm}/clients?clientId=${readerName}`, {}, token);
-  if (readers.length !== 1) throw new IdentityProvisioningError('Exact protected directory reader unavailable');
+  if (readers.length !== 1 || !uuid(readers[0]?.id)) throw new IdentityProvisioningError('Exact protected directory reader unavailable');
   const reader = await call(`${realm}/clients/${readers[0].id}`, {}, token);
-  if (reader.clientId !== readerName || reader.attributes?.['autosoft.directory-reader'] !== '1' || !reader.enabled || reader.publicClient || !reader.serviceAccountsEnabled || reader.standardFlowEnabled || reader.directAccessGrantsEnabled || reader.implicitFlowEnabled || reader.fullScopeAllowed) throw new IdentityProvisioningError('Existing directory reader policy differs; company review required');
+  if (reader.id !== readers[0].id || reader.clientId !== readerName || reader.attributes?.['autosoft.directory-reader'] !== '1' || !reader.enabled || reader.publicClient || !reader.serviceAccountsEnabled || reader.standardFlowEnabled || reader.directAccessGrantsEnabled || reader.implicitFlowEnabled || reader.fullScopeAllowed) throw new IdentityProvisioningError('Existing directory reader policy differs; company review required');
+  await checkClientScopes(get, 'platform', reader.id);
   const account = await call(`${realm}/clients/${reader.id}/service-account-user`, {}, token);
   const managers = await call(`${realm}/clients?clientId=realm-management`, {}, token);
   if (managers.length !== 1) throw new IdentityProvisioningError('Exact platform management client unavailable');
@@ -205,7 +238,6 @@ export async function verifyInitialIdentity(config, { fetchImpl = fetch, output 
   const refuse = () => { throw new IdentityProvisioningError('Initial identity policy verification failed; public startup remains refused'); };
   const need = value => { if (!value) refuse(); };
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
-  const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
   need(config?.action === 'verify-initial' && credential(config.bootstrapPassword) && credential(config.provisionerSecret)
     && credential(config.directoryReaderSecret) && uuid(config.ownerSubject));
   let origin;
@@ -279,6 +311,7 @@ export async function verifyInitialIdentity(config, { fetchImpl = fetch, output 
     const row = only(await get(realmName + '/clients?clientId=' + encodeURIComponent(name)));
     const value = await get(realmName + '/clients/' + row.id);
     need(value.id === row.id && value.clientId === name && value.enabled === true && value.protocol === 'openid-connect');
+    if (name !== 'realm-management') await checkClientScopes(get, realmName, value.id, name === 'autosoft-admin');
     return value;
   };
   const admin = await client('autosoft-admin');

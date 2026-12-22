@@ -71,10 +71,20 @@ function fixture(edit = (path, value) => value) {
   for (const [number,alias,value] of [[40,'verified-password','pwd'],[41,'verified-otp','otp'],[42,'verified-owner-recovery','mfa']])
     put('platform/authentication/config/'+id(number),{alias,config:{'default.reference.value':value,'default.reference.maxAge':'1800'}});
   put('platform/identity-provider/instances', []);
+  const catalog = ['basic','roles','profile','email','phone','kc-admin-api'];
+  const scopes = names => names.map(name=>({name,id:id(60+catalog.indexOf(name)),protocol:'openid-connect'}));
+  for (const realm of ['master','platform']) for (const scope of scopes(catalog))
+    put(realm+'/client-scopes/'+scope.id,scope);
   function client(realmName,name,number,extra={}) {
     const value={id:id(number),clientId:name,enabled:true,protocol:'openid-connect',publicClient:false,standardFlowEnabled:false,
       directAccessGrantsEnabled:false,implicitFlowEnabled:false,serviceAccountsEnabled:true,fullScopeAllowed:false,...extra};
-    put(realmName+'/clients?clientId='+name,[{id:value.id}]);put(realmName+'/clients/'+value.id,value);return value;
+    const path=realmName+'/clients/'+value.id;
+    put(realmName+'/clients?clientId='+name,[{id:value.id}]);put(path,value);
+    if (name==='autosoft-admin') {
+      put(path+'/default-client-scopes',scopes(['basic','roles','profile','email']));
+      put(path+'/optional-client-scopes',scopes(['phone']));
+    } else if (name!=='realm-management') put(path+'/default-client-scopes',scopes(['roles','kc-admin-api','basic']));
+    return value;
   }
   client('platform','autosoft-admin',10,{standardFlowEnabled:true,serviceAccountsEnabled:false,redirectUris:[config.adminOrigin+'/auth/callback'],webOrigins:[config.adminOrigin],attributes:{'pkce.code.challenge.method':'S256'},protocolMappers:[
     {name:'verified-authentication-method',protocol:'openid-connect',protocolMapper:'oidc-amr-mapper',config:{'id.token.claim':'true','access.token.claim':'true'}},
@@ -117,7 +127,43 @@ test('independent initial policy readback uses only GETs and token acquisition a
  assert.ok(!JSON.stringify(f.output).includes('synthetic-'));
 });
 
+const abbreviated = (path,value) => path.endsWith('-client-scopes') ? value.map(({id,name})=>({id,name})) : value;
+
+test('Keycloak abbreviated assignments require matching full entries in the same realm',async()=>{
+ const f=fixture(abbreviated);await verifyInitialIdentity(config,f.options);
+ const details=f.requests.filter(r=>r.url.includes('/client-scopes/')).map(r=>new URL(r.url).pathname);
+ assert.deepEqual(details.sort(),[
+   ...[60,61,62,63,64,61,65,60,61,65,60].map(n=>'/admin/realms/platform/client-scopes/'+id(n)),
+   ...[61,65,60].map(n=>'/admin/realms/master/client-scopes/'+id(n)),
+ ].sort());
+ assert.equal(f.output.length,1);
+});
+
+for (const [reason,change] of [['wrong ID',{id:id(90)}],['wrong name',{name:'kc-admin-api'}],
+  ['invalid protocol',{protocol:'saml'}],['missing protocol',{protocol:undefined}]])
+ test('abbreviated browser assignment rejects full scope with '+reason,async()=>{
+   const f=fixture((p,v)=>p==='/admin/realms/platform/client-scopes/'+id(64)?{...v,...change}:abbreviated(p,v));
+   await assert.rejects(verifyInitialIdentity(config,f.options),/client scope policy/);
+   assert.deepEqual(f.output,[]);
+ });
+
+test('oversized browser scope listing stops before any detail requests',async()=>{
+ const f=fixture((p,v)=>p.endsWith('/clients/'+id(10)+'/default-client-scopes')
+   ?Array.from({length:17},(_,i)=>({id:id(100+i),name:'synthetic-'+i})):v);
+ await assert.rejects(verifyInitialIdentity(config,f.options),/client scope policy/);
+ assert.ok(!f.requests.some(r=>r.url.includes('/client-scopes/')));
+ assert.deepEqual(f.output,[]);
+});
+
 for (const [name,change] of [
+ ...[11,12,13].map(number=>['missing admin scope for service client '+number,
+   (p,v)=>p.endsWith('/clients/'+id(number)+'/default-client-scopes')?v.filter(row=>row.name!=='kc-admin-api'):v]),
+ ...['default','optional'].map(kind=>['browser admin API scope assigned as '+kind,
+   (p,v)=>p.endsWith('/clients/'+id(10)+'/'+kind+'-client-scopes')?[...v,{id:id(80),name:'kc-admin-api',protocol:'openid-connect'}]:v]),
+ ['malformed browser assignments', (p,v)=>p.endsWith('/clients/'+id(10)+'/optional-client-scopes')?[null]:v],
+ ['duplicate service scope', (p,v)=>p.endsWith('/clients/'+id(11)+'/default-client-scopes')?[...v,v[1]]:v],
+ ['unexpected service scope', (p,v)=>p.endsWith('/clients/'+id(12)+'/default-client-scopes')?[...v,{id:id(80),name:'offline_access',protocol:'openid-connect'}]:v],
+ ['wrong service scope protocol', (p,v)=>p.endsWith('/clients/'+id(13)+'/default-client-scopes')?v.map(row=>({...row,protocol:'saml'})):v],
  ['masked authentication reference', (p,v)=>p.endsWith('/authentication/config/'+id(42))?{...v,config:{...v.config,'default.reference.value':'**********'}}:v],
  ['wrong authentication reference', (p,v)=>p.endsWith('/authentication/config/'+id(40))?{...v,config:{...v.config,'default.reference.value':'mfa'}}:v],
  ['inherited group grant', (p,v)=>p==='/admin/realms/platform/groups?first=0&max=1'?[{id:id(50),name:'unexpected-admin-group'}]:v],

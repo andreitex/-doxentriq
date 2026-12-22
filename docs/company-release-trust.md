@@ -1,11 +1,21 @@
 # Schema2 company release bytes
 
+Company builds retain the full monitoring profile, including Grafana.
+The producer refuses `WITH_GRAFANA=0` for signed builds and the legacy
+deployment path. The default resolver requires a complete full image lock.
+The [unsigned community core profile](owner-source.md#choose-monitoring)
+has separate verification and conveys no company signature authority.
+
 The compatible `prepare_payload` API prepares schema2 metadata. It binds `images.lock.json`,
 `runtime-manifest.json`, `approved-mirrors.json` and canonical
 `company-sources.json` by exact byte length and SHA256. The independent source
-catalog contains 44 explicit installer/runtime scripts, including
-`verify-release.py`. Source manifests retain their own schema1 byte-catalog
-format; runtime manifests also retain their existing schema1 format.
+catalog contains 46 explicit installer/runtime scripts, including
+`verify-release.py`, `boot_binding_refresh.py` and `installation-status.py`.
+Source and runtime manifests retain their existing schema1 formats.
+The current verifier rejects older catalogs that omit the maintenance helpers.
+For a new installation, regenerate and sign both the foundation and platform
+bundles together. Preserve older bundles and their matching verifiers for
+existing installation records.
 
 The trusted company builder loads its reviewed `company_source.py` and
 `registry_manifest.py` siblings from captured bytes rather than ambient Python
@@ -27,7 +37,7 @@ It first captures bounded public-key, signature and release bytes through
 protected held descriptors. It checks the external fingerprint and verifies the
 signature over those same captured release bytes before parsing candidate JSON.
 It then validates closed types/roles, canonical JSON, config hashes, exact source
-coverage and all actual source hashes. Only after all 44 sources match does it
+coverage and all actual source hashes. Only after all 46 sources match does it
 execute the captured `resolve-images.py` bytes to validate the image lock. It
 never imports an ambient registry/helper module or reparses a resolver path.
 Held paths, descriptors and contents are rechecked before a successful return.
@@ -76,7 +86,7 @@ by these local tests. No actual release was signed by these tests.
 A successful API result means `SCHEMA2_SOURCE_AND_IMAGE_BYTES_AUTHENTICATED` at
 this completed read boundary. It explicitly returns `productionAuthorized`,
 `nativeAuthorized`, `installerActivated` and `trustContinuesAfterReturn` as false.
-Compose/templates and other host activation inputs are outside this 44-script
+Compose/templates and other host activation inputs are outside this 46-script
 catalog. An externally authenticated pre-effect bootstrap and retained
 source/activation authority are still required. Current install/bootstrap/build
 wrapper call sites are not updated in this slice; old verifier CLI calls lack
@@ -86,7 +96,7 @@ must not be used to activate the current installer automatically.
 # Schema3 complete deployment byte coverage
 
 The native `release-manifest.py` entry now prepares schema3. The separate
-`prepare_deployment_payload` API measures the same 44 scripts and exactly ten
+`prepare_deployment_payload` API measures the same 46 scripts and exactly ten
 deployment inputs together through the existing protected source snapshot. It
 adds canonical `company-deployment.json`, whose own schema1 byte catalog uses
 scope `COMPANY_DEPLOYMENT_BYTES_ONLY`. The ten independent paths are:
@@ -121,17 +131,17 @@ Use the explicitly selected schema3 verifier API `verify_deployment`, or:
 The expected key fingerprint and initial verifier/interpreter/crypto tools must
 be authenticated independently of the candidate artifact. The verifier checks
 the signature over the captured release bytes before parsing candidate JSON,
-then reads and rechecks all 44 script and ten template bytes through held
+then reads and rechecks all 46 script and ten template bytes through held
 descriptors before executing the captured image resolver. It rechecks source,
 template, key and bundle bytes again after that resolver returns. Source count
-remains 44; deployment count is ten. The new result status is
+is 46 and the deployment count is ten. The new result status is
 `SCHEMA3_SOURCE_DEPLOYMENT_AND_IMAGE_BYTES_AUTHENTICATED`, with
 `deploymentAuthenticated=true`. All existing activation/native/production flags
 and `trustContinuesAfterReturn` remain false. A successful return closes the
 read context; callers cannot then treat mutable pathname copies as authenticated.
 
 The template manifest cap is 8 KiB, each declared template is at most 1 MiB,
-templates together are at most 4 MiB, and the combined 54 script/template inputs
+templates together are at most 4 MiB, and the combined 56 script/template inputs
 are at most 16 MiB. Other key, signature, release, configuration, file and
 directory caps remain unchanged. Verification does not parse YAML, run Compose,
 prove safe semantics, or attest the memory requirements of any service. It
@@ -180,7 +190,7 @@ service effects.
 externally trusted installer caller. It accepts the same independently supplied
 bundle, key, fingerprint, expected architecture and source root as
 `verify_deployment`. It preserves signature-before-parse ordering, the independent
-44-script and ten-template catalogs, exact captured hashes and sizes, and resolver
+46-script and ten-template catalogs, exact captured hashes and sizes, and resolver
 execution only after complete capture. The bundle, key and source `Snapshot`
 handles stay open through the caller's entire `with` body.
 
@@ -237,7 +247,7 @@ remains active. Map and byte values are immutable, and view access expires with
 the other held maps after return, caller failure or failed recheck. Previously
 obtained values remain historical copies. Original release, signature and key
 continuity is still checked after caller work; export cannot hide tampering or
-authorize effects. The context keeps all 62 existing file handles and their
+authorize effects. The context keeps all 64 existing file handles and their
 protected ancestors held, without new capture or release semantics. This narrow
 addition wires no installer entry, host lock, template materialization or native
-deployment, and does not extend the signed 44-source/10-template catalog.
+deployment, and does not extend the signed 46-source/10-template catalog.

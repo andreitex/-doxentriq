@@ -155,8 +155,16 @@ def inspect(root=Path('/')):
         retained = host_present or admission_present or any(result['markers'].values()) or bool(result['sessions'])
         result['state'] = 'incomplete' if retained else 'not_started'
         if result['markers']['installation.complete']:
-            if not result['markers']['installation.json'] or result['markers']['installation.pending.json'] or any(not row['completeRecordPresent'] for row in result['sessions']):
+            if (not result['sessions'] or any(not row['completeRecordPresent'] for row in result['sessions'])
+                    or result['markers']['installation.pending.json']):
                 raise Unavailable('inconsistent_completion')
+            # Foundation retains the intent, final record, receipt and key.
+            # Only inspect metadata here. Recovery verifies the actual binding.
+            for name in ('installation.intent.json', 'installation.json', 'installation.storage-receipt.json', 'storage.key'):
+                _, info = files.path('etc/autosoft/' + name)
+                if (not result['markers'][name] or info is None or not stat.S_ISREG(info.st_mode)
+                        or info.st_nlink != 1 or info.st_size == 0 or (name == 'storage.key' and info.st_size > 4096)):
+                    raise Unavailable('inconsistent_completion')
             result['state'] = 'completion_recorded'
     except (OSError, ValueError, UnicodeError):
         # No raw exception, path, record field or secret is emitted.
@@ -167,7 +175,7 @@ def inspect(root=Path('/')):
     if result['state'] in ('incomplete', 'inspection_unavailable'):
         result['actions'].append('Preserve the backing file, keys and installation journals. Do not rerun fresh setup or delete records. Ask IT to reconcile the pending stage against its actual effects before any continuation.')
     if result['state'] == 'completion_recorded':
-        result['actions'].append('Run sudo autosoft check to verify the current encrypted mount and startup requirements before starting services. This status command has not verified those conditions.')
+        result['actions'].append('If storage is locked, keep services stopped and ask IT to check the original key and storage records before using sudo autosoft recover-mount. Once the journal and build mounts are available and Docker is running, run sudo autosoft check before starting the applications.')
     else:
         result['actions'].append('Full native installation is not yet released. Foundation completion alone does not mean the platform is installed.')
     return result
@@ -183,12 +191,21 @@ def main(argv=None):
     if args.json:
         print(json.dumps(result, indent=2))
     else:
-        print('AutoSoft installation status: ' + result['state'].replace('_', ' '))
-        print('Read-only observations; no installation effects or recovery actions are authorized by this report.')
+        descriptions = {
+            'not_started': 'No installation records found.',
+            'incomplete': 'Installation is incomplete. Preserve the existing files.',
+            'inspection_unavailable': 'Unable to verify the installation records.',
+            'completion_recorded': 'Installation completion recorded. Service health still needs verification.',
+        }
+        print('Doxentriq installation status')
+        print(descriptions[result['state']])
+        print('This check made no changes and did not start services.')
         for session in result['sessions']:
             print(session['session'] + ': ' + ('completion recorded' if session['completeRecordPresent'] else 'completion not recorded'))
             for stage in session['stages']:
-                print('  ' + stage['stage'] + ': ' + stage['observation'].replace('_', ' '))
+                detail = ('confirmation recorded' if stage['observation'] == 'confirmation_recorded'
+                          else 'outcome unknown. Check what changed before retrying')
+                print('  ' + stage['stage'] + ' (' + detail + ')')
         for line in result['problems'] + result['actions']:
             print('- ' + line)
     return 2 if result['state'] == 'inspection_unavailable' else 0

@@ -4,8 +4,60 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PortalView } from '../src/portal/Portal';
 import { loadPortalCatalog, parsePortalCatalog } from '../src/portal/catalog';
+import { DirectoryEditor, DirectoryPreview, directoryRequest, type DirectorySettings } from '../src/components/PortalListing';
 
 const origin = 'https://apps.example.com';
+const settings: DirectorySettings = {
+  revision: 3, visibility: 'listed', name: 'Public documents', description: 'Original build instructions',
+  directoryDescription: '', slug: 'documents', url: 'https://documents.apps.example.com/',
+  releaseId: 'published-release', artifactHash: 'e'.repeat(64), canList: true
+};
+
+test('an original workspace draft is offered for private editing only before the first directory review', () => {
+  const editor = renderToStaticMarkup(createElement(DirectoryEditor, { settings: { ...settings, revision: 0 }, disabled: false, onReview() {} }));
+  assert.match(editor, /Load saved draft for editing/);
+  assert.match(editor, /Older drafts may contain private build instructions/);
+  assert.doesNotMatch(editor, /Original build instructions/);
+});
+
+test('a cleared directory editor and review never redisplay the workspace description', () => {
+  const editor = renderToStaticMarkup(createElement(DirectoryEditor, { settings, disabled: false, onReview() {} }));
+  assert.match(editor, /Directory description/);
+  assert.match(editor, /Clear description/);
+  assert.match(editor, /<textarea[^>]*><\/textarea>/);
+  assert.doesNotMatch(editor, /Original build instructions|Load saved draft/);
+  const preview = renderToStaticMarkup(createElement(DirectoryPreview, { settings, visibility: 'listed', text: '' }));
+  const data = fixture();
+  data.apps[0]!.description = '';
+  const portal = renderToStaticMarkup(createElement(PortalView, { catalog: parsePortalCatalog(data, origin), loading: false, onRetry() {} }));
+  for (const html of [preview, portal]) {
+    assert.match(html, /Open this published application to learn more\./);
+    assert.match(html, /Public documents/);
+    assert.ok(html.includes(settings.url!));
+    assert.doesNotMatch(html, /Original build instructions/);
+  }
+});
+
+test('directory preview renders the proposed text literally and explains who can see it', () => {
+  for (const visibility of ['default', 'listed', 'unlisted'] as const) {
+    const text = 'Shared files <b>here</b>';
+    const preview = renderToStaticMarkup(createElement(DirectoryPreview, { settings, visibility, text }));
+    assert.match(preview, /Shared files &lt;b&gt;here&lt;\/b&gt;/);
+    assert.doesNotMatch(preview, /<b>|Original build instructions/);
+    assert.match(preview, visibility === 'default' ? /while the app is public/ : visibility === 'listed' ? /Anyone visiting the apps page/ : /off the directory/);
+  }
+});
+
+test('reviewing a description preserves visibility, including default, and binds edits to the exact release and original metadata', () => {
+  for (const visibility of ['default', 'listed', 'unlisted'] as const) {
+    const request = directoryRequest({ settings, visibility, text: '' });
+    assert.deepEqual(request, {
+      revision: 3, visibility, name: settings.name, description: settings.description, directoryDescription: '',
+      slug: 'documents', url: settings.url, releaseId: settings.releaseId, artifactHash: settings.artifactHash,
+      acknowledgePublicListing: visibility !== 'unlisted'
+    });
+  }
+});
 function fixture() { return { schemaVersion: 1, portalOrigin: origin, listingPolicy: 'public_only', apps: [{ id: 'app-public', name: 'Public documents', description: 'Public organization resources', kind: 'web', access: 'public', url: 'https://documents.apps.example.com/' }] }; }
 
 test('explicitly listed protected applications show sign-in guidance without platform session handoff', () => {

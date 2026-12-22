@@ -70,7 +70,7 @@ else:
 ''').encode()
 
 
-def fixture(mode,case,*,worker_factory=worker,quota=False):
+def fixture(mode,case,*,worker_factory=worker,quota=False,public_services=False,boot_persistence=False):
     case=Path(case)
     assert sys.platform=='linux' and os.geteuid()==os.getegid()==0
     assert os.stat('/proc/self/ns/mnt').st_ino!=os.stat('/proc/1/ns/mnt').st_ino
@@ -85,11 +85,12 @@ def fixture(mode,case,*,worker_factory=worker,quota=False):
     raw=worker_factory(mode);target=package/'company-native-retention.py';target.write_bytes(raw);target.chmod(0o400)
     spec=importlib.util.spec_from_file_location('continuation_builder',ROOT/'deploy/installer/build-native-retention-package.py')
     builder=importlib.util.module_from_spec(spec);spec.loader.exec_module(builder)
-    entry=builder.assemble_entry(ROOT,raw,reader=lambda path,maximum:path.read_bytes(),**({'quota':True} if quota else {'initialization':True}))
+    entry=builder.assemble_entry(ROOT,raw,reader=lambda path,maximum:path.read_bytes(),boot_persistence=boot_persistence,
+        **({'public_services':True} if public_services else {'quota':True} if quota else {'initialization':True}))
     script=package/'company-initialize.sh';script.write_bytes(entry);script.chmod(0o400)
     env=dict(PATH='/usr/sbin:/usr/bin:/sbin:/bin',HOME='/',LANG='C',LC_ALL='C',TZ='UTC')
     subprocess.run(['/bin/bash','--noprofile','--norc','-c','source "$1"; install_lock_initialize /etc/autosoft-install-admission','fixture',str(ROOT/'scripts/install-lock.sh')],env=env,check=True,timeout=15)
-    argv=['/bin/bash','--noprofile','--norc',str(script),'--retain-render-initialize-and-start-quota' if quota else '--retain-render-and-initialize-private',str(request)]
+    argv=['/bin/bash','--noprofile','--norc',str(script),'--retain-render-initialize-start-and-enable-boot' if boot_persistence else '--retain-render-initialize-and-start-services' if public_services else '--retain-render-initialize-and-start-quota' if quota else '--retain-render-and-initialize-private',str(request)]
     result=subprocess.run(argv,env=env,capture_output=True,timeout=90)
     admission=Path('/etc/autosoft-install-admission');sessions=list((admission/'sessions').iterdir())
     evidence=[json.loads(path.read_text()) for path in (base/'evidence').rglob('executed.json')]
@@ -97,7 +98,7 @@ def fixture(mode,case,*,worker_factory=worker,quota=False):
         sessions=len(sessions),confirmed=len(list(admission.rglob('*.confirmed'))),
         completed=len(list(admission.rglob('complete'))),executed=len(evidence),
         effectSessions=sorted({row['session'] for row in evidence}),stageOrder=[p.name for p in admission.rglob('*.intent')])
-    if mode in ('startup-child-failure','render-child-failure','infrastructure-child-failure','identity-child-failure','quota-child-failure'):
+    if mode in ('startup-child-failure','render-child-failure','infrastructure-child-failure','identity-child-failure','quota-child-failure','public-child-failure','boot-child-failure'):
         retry=subprocess.run(argv,env=env,capture_output=True,timeout=90)
         report.update(retryExit=retry.returncode,retrySessions=len(list((admission/'sessions').iterdir())),
             retryEffects=len(list((base/'evidence').rglob('executed.json'))))

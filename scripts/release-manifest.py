@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Create a signed-bundle payload from concrete pushed company images."""
 from datetime import datetime, timezone
+import argparse
+import gzip
+import zlib
+import tarfile
 import hashlib
 import json
 import os
@@ -65,7 +69,7 @@ def prepare_payload(directory, source_root, version, architecture, *, source_mod
     source = source_module or _trusted_sibling('company_source.py')
     manifest = source.create(source_root, files=source_files, owner_uid=owner_uid, owner_gid=owner_gid)
     manifest_raw = source.encode(manifest)
-    if len(manifest['files']) != 44 or 'scripts/verify-release.py' not in {row['path'] for row in manifest['files']}:
+    if tuple(row['path'] for row in manifest['files']) != PLATFORM_HOST_SOURCES:
         raise ValueError('Exact company source catalog required')
     entries = {'company-sources.json': dict(bytes=len(manifest_raw), sha256=hashlib.sha256(manifest_raw).hexdigest())}
     # The reviewed source backend also measures the finite configuration set.
@@ -94,9 +98,9 @@ def prepare_deployment_payload(directory, source_root, version, architecture, *,
         if os.path.lexists(directory / name):
             raise ValueError('Company release metadata already exists; preserve partial state')
     source = source_module or _trusted_sibling('company_source.py')
-    if len(source.INSTALLER_RUNTIME_SOURCES) != 44 or 'scripts/verify-release.py' not in source.INSTALLER_RUNTIME_SOURCES:
+    if tuple(source.INSTALLER_RUNTIME_SOURCES) != PLATFORM_HOST_SOURCES:
         raise ValueError('Exact company source catalog required')
-    # Measure all 54 inputs in one held snapshot; no directory discovery.
+    # Measure all 56 inputs in one held snapshot; no directory discovery.
     measured = source.create(source_root, paths=(*source.INSTALLER_RUNTIME_SOURCES, *COMPANY_DEPLOYMENT),
                              files=source_files, owner_uid=owner_uid, owner_gid=owner_gid)
     sources = dict(schemaVersion=1, scope='COMPANY_SOURCE_BYTES_ONLY',
@@ -127,7 +131,7 @@ def prepare_deployment_payload(directory, source_root, version, architecture, *,
     return payload
 
 
-PLATFORM_HOST_SOURCES = ('scripts/autosoft.sh', 'scripts/backup_quiescence.py', 'scripts/backup_recovery.py', 'scripts/bootstrap.py', 'scripts/build-company-release.sh', 'scripts/certificates.sh', 'scripts/checkpoint_admission.py', 'scripts/company_source.py', 'scripts/host_kernel_security.py', 'scripts/host_package_inventory.py', 'scripts/identity.py', 'scripts/install-lock.sh', 'scripts/install-runtime-gate.sh', 'scripts/install.sh', 'scripts/installation_identity.py', 'scripts/installer_parent.py', 'scripts/keycloak-provision.mjs', 'scripts/keycloak-start.sh', 'scripts/lib.sh', 'scripts/maintenance-broker-security.mjs', 'scripts/maintenance.py', 'scripts/maintenance_broker_security.py', 'scripts/maintenance_image_export.py', 'scripts/maintenance_scanner.py', 'scripts/qualify-filesystem.py', 'scripts/qualify-samba.py', 'scripts/quota-helper.py', 'scripts/quota_allocation.py', 'scripts/quota_runtime.py', 'scripts/recovery_catalog.py', 'scripts/recovery_chain.py', 'scripts/recovery_services.py', 'scripts/recovery_tools.py', 'scripts/refresh-sources.py', 'scripts/registry_manifest.py', 'scripts/release-manifest.py', 'scripts/resolve-images.py', 'scripts/runtime_layout.py', 'scripts/runtime_pair_init.py', 'scripts/security-check.sh', 'scripts/sign-company-release.sh', 'scripts/startup_binding.py', 'scripts/storage-guard.sh', 'scripts/verify-release.py')
+PLATFORM_HOST_SOURCES = ('scripts/autosoft.sh', 'scripts/backup_quiescence.py', 'scripts/backup_recovery.py', 'scripts/boot_binding_refresh.py', 'scripts/bootstrap.py', 'scripts/build-company-release.sh', 'scripts/certificates.sh', 'scripts/checkpoint_admission.py', 'scripts/company_source.py', 'scripts/host_kernel_security.py', 'scripts/host_package_inventory.py', 'scripts/identity.py', 'scripts/install-lock.sh', 'scripts/install-runtime-gate.sh', 'scripts/install.sh', 'scripts/installation-status.py', 'scripts/installation_identity.py', 'scripts/installer_parent.py', 'scripts/keycloak-provision.mjs', 'scripts/keycloak-start.sh', 'scripts/lib.sh', 'scripts/maintenance-broker-security.mjs', 'scripts/maintenance.py', 'scripts/maintenance_broker_security.py', 'scripts/maintenance_image_export.py', 'scripts/maintenance_scanner.py', 'scripts/qualify-filesystem.py', 'scripts/qualify-samba.py', 'scripts/quota-helper.py', 'scripts/quota_allocation.py', 'scripts/quota_runtime.py', 'scripts/recovery_catalog.py', 'scripts/recovery_chain.py', 'scripts/recovery_services.py', 'scripts/recovery_tools.py', 'scripts/refresh-sources.py', 'scripts/registry_manifest.py', 'scripts/release-manifest.py', 'scripts/resolve-images.py', 'scripts/runtime_layout.py', 'scripts/runtime_pair_init.py', 'scripts/security-check.sh', 'scripts/sign-company-release.sh', 'scripts/startup_binding.py', 'scripts/storage-guard.sh', 'scripts/verify-release.py')
 
 def prepare_platform_payload(directory,source_root,version,architecture,*,revision,git,
                              platform_module=None,source_module=None,platform_files=None,source_files=None,
@@ -144,7 +148,7 @@ def prepare_platform_payload(directory,source_root,version,architecture,*,revisi
     platform = platform_module or _trusted_sibling('platform_source.py')
     source = source_module or _trusted_sibling('company_source.py')
     if tuple(source.INSTALLER_RUNTIME_SOURCES) != PLATFORM_HOST_SOURCES:
-        raise ValueError('Independent exact44 company source catalog required')
+        raise ValueError('Independent exact company source catalog required')
     timestamp = created_at if created_at is not None else datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     if type(timestamp) is not str or re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z',timestamp) is None:
         raise ValueError('Canonical UTC creation time required')
@@ -334,7 +338,360 @@ def prepare_platform_cli(argv):
         imageSecurityQualified=False, installationActivated=False), sort_keys=True))
 
 
+class Blocked(ValueError):
+    pass
+
+
+def require(ok, message):
+    if not ok:
+        raise Blocked(message)
+
+
+def parse(raw):
+    def pairs(items):
+        result = dict(items)
+        require(len(result) == len(items), 'Duplicate JSON keys.')
+        return result
+
+    def invalid(_):
+        raise Blocked('Nonfinite value in scanner evidence.')
+
+    return json.loads(raw.decode('utf-8'), object_pairs_hook=pairs, parse_constant=invalid)
+
+
+def read(path, limit):
+    require(not path.is_symlink() and path.is_file(), 'Expected a regular evidence file.')
+    with path.open('rb') as f:
+        data = f.read(limit + 1)
+    require(0 < len(data) <= limit, 'Empty or oversized evidence.')
+    return data
+
+
+def instant(text):
+    require(isinstance(text, str) and re.fullmatch(
+        r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(Z|\+00:00)', text), 'Expected a UTC timestamp.')
+    return datetime.fromisoformat(text.replace('Z', '+00:00'))
+
+
+def feed(data, version, now, report_time):
+    require(type(data['Version']) is int and data['Version'] == version, 'Unexpected advisory database schema.')
+    update, deadline = instant(data['UpdatedAt']), instant(data['NextUpdate'])
+    require(update <= report_time < deadline and -60 <= (now-update).total_seconds() <= 86400
+            and now < deadline, 'Advisory database is stale or does not cover this scan. Refresh it and rescan.')
+
+
+def is_scan_digest(value):
+    return isinstance(value, str) and re.fullmatch('sha256:[a-f0-9]{64}', value) and value != 'sha256:'+'0'*64
+
+
+def check_layers(archive, names, layers, ids):
+    remaining = 16 * 1024**3
+    for name, diff_id in zip(layers, ids):
+        require(re.fullmatch(r'(blobs/sha256/[a-f0-9]{64}|[a-f0-9]{64}/layer\.tar)', name),
+                'Unexpected saved layer path.')
+        entry = names[name]
+        require(entry.size <= 8 * 1024**3, 'Oversized saved layer.')
+        digest = hashlib.sha256()
+        with archive.extractfile(entry) as stream:
+            if name.startswith('blobs/'):
+                for block in iter(lambda: stream.read(1024**2), b''):
+                    digest.update(block)
+                require(digest.hexdigest() == name.rsplit('/', 1)[-1], 'Saved layer hash differs.')
+                stream.seek(0)
+            zipped = stream.read(2) == b'\x1f\x8b'
+            stream.seek(0)
+            content = gzip.GzipFile(fileobj=stream) if zipped else stream
+            digest = hashlib.sha256()
+            with content:
+                for block in iter(lambda: content.read(1024**2), b''):
+                    remaining -= len(block)
+                    require(remaining >= 0, 'Image exceeds the uncompressed review limit.')
+                    digest.update(block)
+            require('sha256:'+digest.hexdigest() == diff_id,
+                    'Layer content differs from the configuration or uses an unsupported compression format.')
+
+
+def saved_image(path):
+    # Inspect the single Docker save descriptor. Never extract files into the builder.
+    require(path.is_file() and not path.is_symlink(), 'Missing image archive.')
+    with tarfile.open(path, 'r:') as archive:
+        names = {}
+        for member in archive:
+            require(len(names) < 4096 and member.name not in names and (member.isfile() or member.isdir())
+                    and not member.name.startswith('/') and '..' not in member.name.split('/'),
+                    'Unexpected image archive layout.')
+            names[member.name] = member
+
+        def document(name):
+            item = names[name]
+            require(item.isfile() and 0 < item.size <= 4*1024**2, 'Invalid image metadata.')
+            return archive.extractfile(item).read()
+
+        rows = parse(document('manifest.json'))
+        require(isinstance(rows, list) and len(rows) == 1, 'Expected exactly one saved image.')
+        record = rows[0]
+        config_path = record['Config']
+        raw = document(config_path)
+        config_hash = hashlib.sha256(raw).hexdigest()
+        require(config_path in (config_hash+'.json', 'blobs/sha256/'+config_hash), 'Configuration hash differs.')
+        config = parse(raw)
+        layers = record['Layers']
+        ids = config['rootfs']['diff_ids']
+        require(config['os'] == 'linux' and config['architecture'] == 'amd64'
+                and config['rootfs']['type'] == 'layers'
+                and type(layers) is list and type(ids) is list and 0 < len(layers) == len(ids) <= 128
+                and all(is_scan_digest(v) for v in ids)
+                and all(names[name].isfile() and names[name].size > 0 for name in layers),
+                'Expected one complete Linux amd64 image.')
+        check_layers(archive, names, layers, ids)
+        return 'sha256:'+config_hash, ids
+
+
+UPSTREAM_ROLES = frozenset('mysql redis rabbitmq registry caddy node python keycloak lego prometheus loki grafana otel trivy'.split())
+GO_ENTRYPOINTS = {'registry':'registry', 'caddy':'caddy', 'otel':'otelcol-contrib', 'prometheus':'prometheus',
+                  'loki':'loki', 'grafana':'grafana', 'trivy':'trivy', 'lego':'lego', 'runtime':'autosoft-runtime'}
+
+
+def upstream_roles(profile):
+    require(profile in ('core', 'full'), 'Unknown monitoring profile.')
+    return UPSTREAM_ROLES - {'grafana'} if profile == 'core' else UPSTREAM_ROLES
+
+
+def evaluate(report, expected, feeds, now, role, *, profile='full'):
+    created = instant(report['CreatedAt'])
+    require(-60 <= (now-created).total_seconds() <= 86400, 'Rescan the image with a current feed.')
+    for version, db in feeds.items():
+        feed(db, version, now, created)
+    require(set(feeds) == {1, 2}, 'Both OS and Java advisory metadata are required.')
+    image, layers = expected
+    require(is_scan_digest(image) and type(layers) is list and 1 <= len(layers) <= 128
+            and all(is_scan_digest(layer) for layer in layers), 'Invalid image configuration or layer inventory.')
+    meta = report['Metadata']
+    cfg = meta['ImageConfig']
+    require(type(report['SchemaVersion']) is int and report['SchemaVersion'] == 2 and report['ArtifactType'] == 'container_image'
+            and report['Trivy']['Version'] and isinstance(report['Trivy']['Version'], str)
+            and meta['ImageID'] == image
+            and meta['DiffIDs'] == layers and cfg['rootfs']['type'] == 'layers' and cfg['rootfs']['diff_ids'] == layers
+            and cfg['os'] == 'linux' and cfg['architecture'] == 'amd64', 'Scanner inspected a different image.')
+    require(not report.get('SuppressedFindings') and not report.get('Errors'), 'Incomplete scanner evidence.')
+    os_info = meta.get('OS')
+    if os_info is not None:
+        require(os_info.get('EOSL', False) is False and os_info.get('Family') and os_info.get('Name'),
+                'Unsupported, unrecognized or end-of-life system.')
+    kinds = set()
+    executables = set()
+    count = 0
+    findings = 0
+    rows = report['Results']
+    require(isinstance(rows, list) and rows, 'No package coverage. Check the image inventory.')
+    for row in rows:
+        kind = row['Type']
+        require(isinstance(kind, str) and kind and not row.get('SuppressedFindings') and not row.get('Errors'),
+                'Incomplete scanner result.')
+        packages = row.get('Packages', [])
+        require(isinstance(packages, list) and all(isinstance(p.get('Name'), str) and p['Name'] for p in packages),
+                'Malformed package inventory.')
+        if packages:
+            kinds.add(kind)
+            if kind == 'gobinary' and isinstance(row.get('Target'), str):
+                executables.add(row['Target'].rsplit('/', 1)[-1])
+        count += len(packages)
+        vulnerabilities = row.get('Vulnerabilities', [])
+        require(isinstance(vulnerabilities, list), 'Malformed advisory evidence.')
+        findings += sum(v.get('Severity') != 'LOW' for v in vulnerabilities)
+    require(count and (os_info is None or os_info['Family'] in kinds), 'Missing OS or package coverage.')
+    built = {'platform','runtime','proxy','samba-connector','samba-fixture','mysql-recovery','filesystem-connector'}
+    roles = upstream_roles(profile)
+    require(role in built or role in {'upstream-'+key for key in roles}, 'Unexpected image role for this profile.')
+    key = role.removeprefix('upstream-')
+    if key == 'keycloak':
+        require('jar' in kinds and os_info, 'Keycloak requires both Java and OS package coverage.')
+    if key in GO_ENTRYPOINTS:
+        require(GO_ENTRYPOINTS[key] in executables, 'Missing Go module inventory for the service executable.')
+    if key in built or key in {'mysql', 'redis', 'rabbitmq', 'node', 'python', 'grafana'}:
+        require(os_info, 'Missing OS inventory.')
+    require(not findings, 'Medium or higher or unclassified findings block publication. Review the saved report.')
+    result = dict(role=role, imageConfig=image, packages=count, types=sorted(kinds), scannerVersion=report['Trivy']['Version'],
+                  scope='package-inventory-only', productionAuthorized=False)
+    if profile == 'core':
+        result['monitoringProfile'] = profile
+    return result
+
+
+def protected_hash(path, maximum):
+    require(not path.is_symlink() and path.is_file() and 0 < path.stat().st_size <= maximum,
+            'Unavailable or oversized build input.')
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024**2), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _review_inputs(directory, lock_sha, profile):
+    raw = read(directory/'upstream.lock.json', 65536)
+    require(hashlib.sha256(raw).hexdigest() == lock_sha, 'Upstream lock changed during the build.')
+    images = parse(raw)
+    require(type(images) is dict and set(images) == upstream_roles(profile), 'Upstream lock differs from the selected profile.')
+    require(all(type(ref) is str and ref.count('@') == 1 and ref.split('@')[0]
+                and is_scan_digest(ref.split('@')[1]) for ref in images.values()), 'Invalid upstream image pin.')
+    table = ''.join(f'{name}\t{images[name]}\n' for name in sorted(images)).encode()
+    require(read(directory/'scan-inputs.tsv', 65536) == table, 'Scan list differs from the accepted lock.')
+    cache = directory/'scan-cache'
+    inputs = {'upstreamLockSha256': lock_sha}
+    if profile == 'core':
+        inputs['monitoringProfile'] = profile
+    feeds = {}
+    for version, sub, file in [(2, 'db','trivy.db'), (1, 'java-db','trivy-java.db')]:
+        inputs[sub+'/'+file] = protected_hash(cache/sub/file, 4*1024**3)
+        metadata = read(cache/sub/'metadata.json', 65536)
+        inputs[sub+'/metadata.json'] = hashlib.sha256(metadata).hexdigest()
+        feeds[version] = parse(metadata)
+    return images, hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest(), feeds
+
+
+def review_inputs(directory, lock_sha, *, profile='full'):
+    return _review_inputs(directory, lock_sha, profile)[:2]
+
+
+def _scan_time():
+    return datetime.now(timezone.utc)
+
+
+def _scan_receipt(raw, expected, feeds, role, reference, context, *, profile, upstream_config=None):
+    require(re.fullmatch('[a-f0-9]{64}', context) and reference, 'Missing review context.')
+    report = parse(raw)
+    if expected is None:
+        # An upstream lock pins a registry manifest, not a Docker config.
+        # Use the archive receipt's config and cross-check both report layer
+        # inventories. Registry publication supplies an independent pair.
+        require(role.startswith('upstream-'), 'Registry identity is missing.')
+        expected = upstream_config, report['Metadata']['DiffIDs']
+    result = evaluate(report, expected, feeds, _scan_time(), role, profile=profile)
+    return dict(result, reportSha256=hashlib.sha256(raw).hexdigest(), reference=reference, contextSha256=context)
+
+
+def _recheck_receipt(directory, role, reference, context, feeds, *, profile, expected=None):
+    """Reapply publication policy to the exact report bytes used for the receipt hash."""
+    prefix = directory/'reports'/role
+    receipt = parse(read(prefix.with_suffix('.inventory.json'), 65536))
+    raw = read(prefix.with_suffix('.json'), 96*1024**2)
+    try:
+        actual = _scan_receipt(raw, expected, feeds, role, reference, context, profile=profile,
+                               upstream_config=receipt['imageConfig'])
+        # Python considers True == 1. Compare typed JSON, including every field.
+        require(json.dumps(receipt, sort_keys=True, allow_nan=False) == json.dumps(actual, sort_keys=True),
+                'Scan receipt differs from the reviewed image set.')
+    except (LookupError, TypeError, AttributeError) as error:
+        raise Blocked('Malformed scan evidence.') from error
+
+
+def recheck_upstream(directory, lock_sha, context_sha, *, profile='full', published=()):
+    images, context, feeds = _review_inputs(directory, lock_sha, profile)
+    require(context == context_sha, 'The upstream lock or advisory databases changed. Discard these scan results.')
+    expected = {'upstream-'+key+suffix for key in images for suffix in ('.json', '.inventory.json')}
+    require({p.name for p in (directory/'reports').glob('upstream-*.json')} == expected,
+            'Missing or unexpected reports for the selected profile.')
+    for key in sorted(images):
+        _recheck_receipt(directory, 'upstream-'+key, images[key], context, feeds, profile=profile)
+    for row in published:
+        require(type(row) is dict and type(row.get('tag')) is str and '/' in row['tag']
+                and 'sourceConfigId' in row and 'filesystemDiffIds' in row, 'Incomplete registry evidence.')
+        tag = row['tag']
+        component = tag.rsplit('/', 1)[1].rsplit(':', 1)[0]
+        require(component in {'platform', 'runtime', 'proxy', 'base-node', 'base-python', 'mysql-recovery',
+                              'samba-connector', 'filesystem-connector'}, 'Unexpected published component.')
+        base = {'base-node':'node', 'base-python':'python'}.get(component)
+        role = 'upstream-'+base if base else component
+        reference = images[base] if base else tag
+        _recheck_receipt(directory, role, reference, context, feeds, profile=profile,
+                         expected=(row['sourceConfigId'], row['filesystemDiffIds']))
+    return images
+
+
+def profile_args(parser, argv):
+    parser.add_argument('--profile', action='append', choices=('full','core'))
+    args = parser.parse_args(argv)
+    if args.profile and len(args.profile) != 1:
+        parser.error('Supply --profile only once.')
+    args.profile = args.profile[0] if args.profile else 'full'
+    return args
+
+
+def check_scan_inputs_cli(argv):
+    parser = argparse.ArgumentParser(description='Bind the profile, upstream lock and both advisory databases.', allow_abbrev=False)
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('lock')
+    parser.add_argument('context', nargs='?')
+    args = profile_args(parser, argv)
+    if args.context is None:
+        print(review_inputs(args.directory, args.lock, profile=args.profile)[1])
+    else:
+        recheck_upstream(args.directory, args.lock, args.context, profile=args.profile)
+
+
+def verify_scan_cli(argv):
+    parser = argparse.ArgumentParser(description="Check one package report against the saved image and both advisory feeds.", allow_abbrev=False)
+    for name in ('report', 'archive', 'cache'):
+        parser.add_argument('--'+name, type=Path, required=True)
+    parser.add_argument('--role', required=True)
+    parser.add_argument('--reference', required=True)
+    parser.add_argument('--context', required=True)
+    args = profile_args(parser, argv)
+    try:
+        feeds = {v: parse(read(args.cache/name/'metadata.json', 65536)) for v, name in [(2, 'db'), (1, 'java-db')]}
+        raw = read(args.report, 96*1024**2)
+        expected = saved_image(args.archive)
+        receipt = _scan_receipt(raw, expected, feeds, args.role, args.reference, args.context, profile=args.profile)
+        print(json.dumps(receipt, sort_keys=True))
+    except Blocked as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError, OverflowError,
+            tarfile.TarError, EOFError, zlib.error):
+        print('Invalid or unavailable image, scan or feed. Check the protected build records.', file=sys.stderr)
+        return 1
+    return 0
+
+
+def monitoring_services(images, *, profile='full'):
+    """Keep the original full service map. Core is an explicit unsigned variant."""
+    roles = upstream_roles(profile)
+    require(set(images) == roles | {'platform','runtime','dependency_proxy'},
+            'Service image inputs differ from the selected profile.')
+    keys = {'mysql':'mysql','redis':'redis','rabbitmq':'rabbitmq','keycloak':'keycloak',
+            'registry':'registry','dependency-proxy':'dependency_proxy','control':'platform',
+            'worker':'platform','broker':'runtime','packager':'runtime','caddy':'caddy',
+            'prometheus':'prometheus','loki':'loki','grafana':'grafana','otel':'otel'}
+    result = {}
+    if profile == 'core':
+        del keys['grafana']
+        result['monitoringProfile'] = profile
+    result['serviceImages'] = {name: images[key] for name, key in keys.items()}
+    return result
+
+
+def production_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('directory', type=Path)
+    for name in ('registry', 'version', 'lock', 'context'):
+        parser.add_argument(name)
+    args = profile_args(parser, argv)
+    if args.profile == 'core' and (not re.fullmatch('[a-f0-9]{40}', os.environ.get('COMPLETE_PLATFORM_REVISION', ''))
+                                   or os.environ.get('SIGNING_KEY') or os.environ.get('WITH_GRAFANA', '0') != '0'):
+        parser.error('Core is available only for unsigned complete community releases without Grafana.')
+    return args
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == '--check-scan-inputs':
+        try:
+            check_scan_inputs_cli(sys.argv[2:])
+        except (OSError, ValueError, LookupError, TypeError, RecursionError):
+            raise SystemExit('Upstream inputs or reports are unavailable or have changed. Stop and rescan.') from None
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == '--verify-image-scan':
+        sys.exit(verify_scan_cli(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == '--producer-preflight':
         if len(sys.argv) != 2: raise SystemExit('Usage: release-manifest.py --producer-preflight')
         try: print(json.dumps(producer_git_prerequisite(), sort_keys=True))
@@ -347,19 +704,20 @@ if __name__ == "__main__":
         try: prepare_platform_cli(sys.argv[2:])
         except ProducerPrerequisiteUnavailable as error: raise SystemExit(str(error)) from None
         sys.exit(0)
-    directory, registry, version = Path(sys.argv[1]), sys.argv[2].rstrip("/"), sys.argv[3]
+    args = production_args(sys.argv[1:])
+    directory, registry, version = args.directory, args.registry.rstrip("/"), args.version
     complete_revision = os.environ.get('COMPLETE_PLATFORM_REVISION')
     if complete_revision:
         try: producer_git_prerequisite()
         except ProducerPrerequisiteUnavailable as error: raise SystemExit(str(error)) from None
     if any(os.path.lexists(directory / name) for name in ('company-sources.json', 'company-deployment.json', 'release.json')):
         raise SystemExit('Existing company release metadata must be preserved')
-    images = json.loads((directory / "upstream.lock.json").read_text())
+    images = recheck_upstream(directory, args.lock, args.context, profile=args.profile)
     images.update(platform=digest(f"{registry}/platform:{version}"), runtime=digest(f"{registry}/runtime:{version}"), dependency_proxy=digest(f"{registry}/proxy:{version}"))
     base = digest(f"{registry}/base-node:{version}")
     private = "registry:5000/base/node@" + base.split("@", 1)[1]
     manifest = dict(schemaVersion=1, registry="registry:5000", scannerImage=images["trivy"], scannerCache="/data/security-cache", dependencyProxy="http://dependency-proxy:3128", allowedPackageHosts=["registry.npmjs.org","pypi.org","files.pythonhosted.org"], templates={})
-    manifest['serviceImages']={service:images[key] for service,key in {'mysql':'mysql','redis':'redis','rabbitmq':'rabbitmq','keycloak':'keycloak','registry':'registry','dependency-proxy':'dependency_proxy','control':'platform','worker':'platform','broker':'runtime','packager':'runtime','caddy':'caddy','prometheus':'prometheus','loki':'loki','grafana':'grafana','otel':'otel'}.items()}
+    manifest.update(monitoring_services(images, profile=args.profile))
     for name in ("node-web", "node-api", "node-worker", "node-mcp"):
         manifest["templates"][name] = dict(toolchainImage=base, runtimeImage=private, entrypoint=["node", "/app/server.mjs"], port=8080)
     mirrors = [dict(sourceImage=base, targetImage=private)]
@@ -399,6 +757,9 @@ if __name__ == "__main__":
         images['filesystem_connector']=filesystem_source
         manifest.setdefault('connectors',{})['filesystem']=dict(image=filesystem_private,sourceSha256=source_hash,protocolQualification=dict(status='passed',reportSha256=hashlib.sha256(filesystem_qualification.read_bytes()).hexdigest(),checkedAt=report['checkedAt'],scope='synthetic-readonly-filesystem-runsc'))
         mirrors.append(dict(sourceImage=filesystem_source,targetImage=filesystem_private))
+    # Registry checks can outlive a feed. Recheck all inputs and reports at the
+    # last boundary before writing the release, including the pushed config IDs.
+    recheck_upstream(directory, args.lock, args.context, profile=args.profile, published=digest.evidence)
     for name, payload in (("images.lock.json", images), ("runtime-manifest.json", manifest), ("approved-mirrors.json", mirrors)):
         (directory / name).write_text(json.dumps(payload, indent=2) + "\n")
     if complete_revision:

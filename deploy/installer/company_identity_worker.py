@@ -153,7 +153,7 @@ def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_a
             parent=outer.enter_context(P.hold_parent(arguments,system=collaborators['parent_system']))
             previous=modules['infrastructure_predecessor'].reconstruct(modules,controller,collaborators,auth,request,request_raw,worker_sha256,parent)
             manifest,render_raw,records=I.render_predecessor(modules,parent,request,request_raw,worker_sha256,previous)
-            RW.confirmed(P,parent,RW.STAGE,RW.action(Q,request_raw,worker_sha256),Q.sha(render_raw))
+            RW.confirmed(P,parent,RW.STAGE,RW.action_for_request(modules,request,request_raw,worker_sha256),Q.sha(render_raw))
             infra_directory,infrastructure,infra_raw,infra_records=infrastructure_record(modules,parent,request,request_raw,worker_sha256,render_raw)
             RW.confirmed(P,parent,I.STAGE,I.action(Q,request_raw,worker_sha256),Q.sha(infra_raw));records.update(infra_records)
             with V.authenticated_platform_source(request['bundleRoot'],request['keyPath'],auth['fingerprint'],expected_architecture='x86_64',

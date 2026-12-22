@@ -39,7 +39,7 @@ def foundation_record_version(value):
 def foundation(Q, S, V, request, held, collaborators, fingerprint, *, modules, host_catalogs, check_authority):
     """Bind the real confirmed schema3 foundation to this schema4 source.
 
-    The installed foundation's signed 54 host/template files and five catalogs
+    The installed foundation's signed 56 host/template files and five catalogs
     must exactly equal the corresponding complete-source release bytes. A
     result or marker without that original signed source is insufficient.
     """

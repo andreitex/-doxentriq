@@ -177,8 +177,25 @@ class Controls(unittest.TestCase):
                 for name in modules:
                     if name not in sys.stdlib_module_names and (ROOT / 'scripts' / (name + '.py')).is_file():
                         self.assertIn('scripts/' + name + '.py', sources)
-        for name in ('startup_binding.py', 'runtime_layout.py', 'quota_runtime.py', 'quota_allocation.py', 'checkpoint_admission.py', 'installation_identity.py', 'installer_parent.py', 'registry_manifest.py'):
+        for name in ('startup_binding.py', 'runtime_layout.py', 'quota_runtime.py', 'quota_allocation.py', 'checkpoint_admission.py', 'installation_identity.py', 'installer_parent.py', 'registry_manifest.py', 'boot_binding_refresh.py'):
             self.assertIn('scripts/' + name, sources)
+
+    def test_installed_maintenance_does_not_create_bytecode_in_the_sealed_tree(self):
+        for wrapper, helpers in (('autosoft.sh', ('maintenance.py', 'boot_binding_refresh.py')),
+                                 ('certificates.sh', ('maintenance.py',)),
+                                 ('security-check.sh', ('maintenance.py',)),
+                                 ('lib.sh', ('resolve-images.py', 'bootstrap.py'))):
+            source = (ROOT / 'scripts' / wrapper).read_text(encoding='utf-8')
+            for helper in helpers:
+                with self.subTest(wrapper=wrapper, helper=helper):
+                    target = '"$INSTALL_ROOT/scripts/' + helper + '"'
+                    calls = [line.partition(target)[0] for line in source.splitlines() if target in line]
+                    self.assertTrue(calls)
+                    for prefix in calls:
+                        if wrapper == 'security-check.sh':
+                            self.assertEqual(prefix, 'engine_python -B ')
+                        else:
+                            self.assertRegex(prefix, r'\bpython3 (?:-I )?-B $')
 
     def test_fixed_catalog_covers_literal_script_and_explicit_sibling_loader_references(self):
         sources = set(self.S.INSTALLER_RUNTIME_SOURCES)
@@ -190,12 +207,13 @@ class Controls(unittest.TestCase):
             self.assertLessEqual(total, self.S.MAX_TOTAL_BYTES)
             observed[relative] = literal_host_references(relative, raw)
             # Schema 4 authenticates this helper through the separate complete
-            # platform archive. Keep the legacy 44-file release format stable.
+            # platform archive. All host CLI helpers must ship on the host.
             platform_only = {'scripts/platform_source.py'} if relative == 'scripts/verify-release.py' else set()
-            if relative in ('scripts/install.sh', 'scripts/autosoft.sh'):
-                platform_only.add('scripts/installation-status.py')
             self.assertLessEqual(observed[relative], sources | platform_only, relative)
-        self.assertEqual(len(sources), 44)
+        self.assertEqual(len(sources), 46)
+        for helper in ('scripts/installation-status.py', 'scripts/boot_binding_refresh.py'):
+            self.assertIn(helper, sources)
+            self.assertIn(helper, observed['scripts/autosoft.sh'])
         self.assertNotIn('scripts/platform_source.py', sources)
         platform_tree = ast.parse((ROOT / 'scripts/platform_source.py').read_bytes())
         anchors = next(node.value for node in platform_tree.body if isinstance(node, ast.Assign)
@@ -204,6 +222,8 @@ class Controls(unittest.TestCase):
                                                     if isinstance(node, ast.Constant) and isinstance(node.value, str)})
         self.assertIn('scripts/installation-status.py', {node.value for node in ast.walk(anchors)
                                                         if isinstance(node, ast.Constant) and isinstance(node.value, str)})
+        self.assertIn('scripts/boot_binding_refresh.py', {node.value for node in ast.walk(anchors)
+                                                         if isinstance(node, ast.Constant) and isinstance(node.value, str)})
         self.assertIn('scripts/verify-release.py', observed['scripts/install.sh'])
         self.assertIn('scripts/verify-release.py', observed['scripts/bootstrap.py'])
         self.assertIn('scripts/resolve-images.py', observed['scripts/verify-release.py'])

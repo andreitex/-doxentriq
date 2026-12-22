@@ -17,7 +17,7 @@ import tempfile
 import time
 import urllib.parse
 import uuid
-from recovery_chain import contiguous_logs, inventory, manifest_hash, validate_chain, verify_document_candidate, apply_document_increment, protected_recovery_bases
+from recovery_chain import contiguous_logs, inventory, manifest_hash, validate_chain, verify_document_candidate, apply_document_increment, copy_recovery_file, protected_recovery_bases
 from recovery_tools import replay_native_binlogs, check_native_tables, cleanup_candidate, RecoveryCleanupUncertain
 from backup_quiescence import QuiescedContainers
 from recovery_catalog import RecoveryCatalog, C as catalog_records
@@ -89,6 +89,8 @@ def scanner_coverage_detail(error, fallback):
 NOW = lambda: datetime.now(timezone.utc)
 STAMP = lambda value=None: (value or NOW()).isoformat(timespec="seconds").replace("+00:00", "Z")
 EPOCH = "1970-01-01T00:00:00Z"
+BACKUP_GPG = ('gpg', '--no-options', '--batch', '--no-symkey-cache',
+              '--pinentry-mode', 'loopback', '--passphrase-fd')
 PIN = re.compile(r"^[A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$")
 LOG_CONTAINER = re.compile(r'^[a-f0-9]{64}$')
 LOG_NAME = re.compile(r'^/[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$')
@@ -359,27 +361,61 @@ class Maintenance:
             print('Optional email delivery unavailable; the administrative report remains available.')
 
     def certificates(self, action):
+        from boot_binding_refresh import certificate_renewal
+        with certificate_renewal(self.data,self.root,self.cfg) as refresh:
+            self._certificates(action,refresh=refresh)
+
+    def _certificates(self, action, *, refresh=None):
         import bootstrap
+        def checkend(path):
+            if refresh is not None:return refresh.expiring(path)
+            args=["x509", "-checkend", "2592000", "-noout", "-in", str(path)]
+            return subprocess.run(["openssl",*args],stdout=subprocess.DEVNULL).returncode
         # Renew private leaf certificates at 30 days. Keep the existing CA and leaf keys.
         renewed = []
         for service in ("mysql", "redis", "rabbitmq", "keycloak", "registry", "control", "broker", "packager", "prometheus", "loki", "grafana", "otel"):
             crt = self.data / f"tls/{service}/{service}.crt"
-            if subprocess.run(["openssl", "x509", "-checkend", "2592000", "-noout", "-in", str(crt)], stdout=subprocess.DEVNULL).returncode:
-                self.renew_leaf(service)
+            if checkend(crt):
+                self.renew_leaf(service,refresh=refresh)
                 renewed.append(service)
         if self.cfg["certificate_mode"] == "selfsigned":
             crt = self.data / "public-tls/server.crt"
-            if subprocess.run(["openssl", "x509", "-checkend", "2592000", "-noout", "-in", str(crt)], stdout=subprocess.DEVNULL).returncode:
-                key = self.data / "public-tls/server.key"
-                # Retain the former public key/cert for recovery before replacing a certificate.
-                shutil.copy2(crt, crt.with_suffix(".previous.crt"))
-                shutil.copy2(key, key.with_suffix(".previous.key"))
-                key.unlink()
-                bootstrap.certificates(self.data, self.cfg)
-                for path in (self.data / 'public-tls').iterdir():
-                    os.chown(path, 10001, 10001)
-                renewed.append("caddy")
+            if checkend(crt):
+                if refresh is not None:
+                    refresh.renew_public_selfsigned()
+                    renewed.append("caddy")
+                else:
+                    self._renew_legacy_public_selfsigned(bootstrap,crt)
+                    renewed.append("caddy")
         else:
+            if refresh is not None:
+                if refresh.renew_public_acme():renewed.append("caddy")
+            else:
+                self._renew_legacy_public_acme()
+                renewed.append("caddy")
+        # Leaf rotations require graceful service restarts. Startup obtains happen before services are live.
+        if refresh is not None:
+            # The guarded path restarts only the recorded IDs with the pinned
+            # Docker executable. It never uses Compose up or recreates objects.
+            refresh.restart(renewed)
+        else:
+            active = output(self.prefix + ["ps", "--services", "--status", "running"]).splitlines()
+            for service in renewed:
+                if service in active:
+                    self.compose("restart", service)
+        print("Certificates checked; rotated services: " + (", ".join(renewed) or "none"))
+
+    def _renew_legacy_public_selfsigned(self,bootstrap,crt):
+        key = self.data / "public-tls/server.key"
+        # Retain the former public key/cert for recovery before replacing a certificate.
+        shutil.copy2(crt, crt.with_suffix(".previous.crt"))
+        shutil.copy2(key, key.with_suffix(".previous.key"))
+        key.unlink()
+        bootstrap.certificates(self.data, self.cfg)
+        for path in (self.data / 'public-tls').iterdir():
+            os.chown(path, 10001, 10001)
+
+    def _renew_legacy_public_acme(self):
             domains = [urllib.parse.urlsplit(self.cfg[name]).hostname for name in ("admin_origin", "apps_base_url", "auth_origin")]
             # The signed current release uses Lego v5: flags are command scoped, run also renews.
             args = ["run", "--rm", "lego", "run", "--path", "/acme", "--email", self.cfg["acme_email"], "--accept-tos", "--dns", self.cfg["certificate_mode"], "--renew-days", "30"]
@@ -402,23 +438,20 @@ class Maintenance:
                 os.chmod(temp, 0o600)
                 os.chown(temp, 10001, 10001)
                 temp.replace(self.data / "public-tls" / target)
-            renewed.append("caddy")
-        # Leaf rotations require graceful service restarts. Startup obtains happen before services are live.
-        active = output(self.prefix + ["ps", "--services", "--status", "running"]).splitlines()
-        for service in renewed:
-            if service in active:
-                self.compose("restart", service)
-        print("Certificates checked; rotated services: " + (", ".join(renewed) or "none"))
 
-    def renew_leaf(self, service):
+    def renew_leaf(self, service, *, refresh=None):
+        if refresh is not None:
+            refresh.renew_leaf(service)
+            return
         directory = self.data / "tls" / service
         uid = {'mysql': 999, 'redis': 999, 'rabbitmq': 999, 'keycloak': 1000, 'registry': 0, 'control': 10001, 'broker': 10001, 'packager': 10001, 'prometheus': 65534, 'loki': 10001, 'grafana': 472, 'otel': 10001}[service]
         key, crt = directory / (service + ".key"), directory / (service + ".crt")
         csr, ext, fresh = directory / "renew.csr", directory / "renew.cnf", directory / "renew.crt"
         write(ext, f"subjectAltName=DNS:{service}\nextendedKeyUsage=serverAuth\nkeyUsage=digitalSignature,keyEncipherment\n")
-        run(["openssl", "req", "-new", "-key", key, "-subj", f"/CN={service}", "-out", csr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        run(["openssl", "x509", "-req", "-in", csr, "-CA", self.data / "tls/ca.crt", "-CAkey", self.data / "tls/ca.key", "-CAcreateserial", "-days", "365", "-extfile", ext, "-out", fresh], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        run(["openssl", "verify", "-CAfile", self.data / "tls/ca.crt", fresh], stdout=subprocess.DEVNULL)
+        def openssl(args):return run(["openssl",*args],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        openssl(["req", "-new", "-key", key, "-subj", f"/CN={service}", "-out", csr])
+        openssl(["x509", "-req", "-in", csr, "-CA", self.data / "tls/ca.crt", "-CAkey", self.data / "tls/ca.key", "-CAcreateserial", "-days", "365", "-extfile", ext, "-out", fresh])
+        openssl(["verify", "-CAfile", self.data / "tls/ca.crt", fresh])
         os.chmod(fresh, 0o644)
         os.chown(fresh, uid, uid)
         shutil.copy2(crt, directory / "previous.crt")
@@ -447,7 +480,7 @@ class Maintenance:
         """Daily security through the trusted broker's immutable source/receipt gate."""
         request=dict(appId=release['appId'],releaseId=release['id'],commit=release['commit'],images=release['images'])
         helper=self.root/'scripts/maintenance-broker-security.mjs'
-        args=['docker','run','--rm','--read-only','--user=10001:10001','--cap-drop=ALL','--security-opt=no-new-privileges','--memory=256m','--pids-limit=64','--network=autosoft_runtime','--env','NODE_EXTRA_CA_CERTS=/etc/autosoft/ca.crt','--volume',f"{self.data/'tls/ca.crt'}:/etc/autosoft/ca.crt:ro,z",'--volume',f"{self.data/'secrets/runtime/broker-token'}:/run/secrets/broker-token:ro,z",'--volume',f"{helper}:/opt/maintenance-broker-security.mjs:ro,z",'-i',self.images['platform'],'node','--import','tsx','/opt/maintenance-broker-security.mjs']
+        args=['docker','run','--rm','--read-only','--user=10001:10001','--cap-drop=ALL','--security-opt=no-new-privileges','--memory=256m','--pids-limit=64','--network=autosoft_runtime','--env','NODE_EXTRA_CA_CERTS=/etc/autosoft/ca.crt','--volume',f"{self.data/'tls/ca.crt'}:/etc/autosoft/ca.crt:ro,z",'--volume',f"{self.data/'secrets/runtime/broker-token'}:/run/secrets/broker-token:ro,z",'--volume',f"{helper}:/opt/maintenance-broker-security.mjs:ro,z",'-i',self.images['platform'],'node','/opt/maintenance-broker-security.mjs']
         result=read_daily_security(args,json.dumps(request).encode())
         report=json.loads(result)
         if report.get('subject')!='app' or report.get('appId')!=release['appId'] or report.get('releaseId')!=release['id'] or report.get('status') not in {'passed','failed','unavailable'}:
@@ -632,7 +665,7 @@ class Maintenance:
                             tar.add(self.data / name, arcname=name, recursive=True, filter=lambda member: None if checkpoint_ephemeral(member.name) else member)
                     boundary.confirm_boundary()
                     with (self.data / "secrets/backup-key").open("rb") as key, target.open('xb') as encrypted:
-                        run(["gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase-fd", str(key.fileno()), "--symmetric", "--cipher-algo", "AES256", "--output", '-', archive], pass_fds=(key.fileno(),), stdout=encrypted, stderr=subprocess.DEVNULL)
+                        run([*BACKUP_GPG, str(key.fileno()), "--symmetric", "--cipher-algo", "AES256", "--output", '-', archive], pass_fds=(key.fileno(),), stdout=encrypted, stderr=subprocess.DEVNULL)
                     os.chmod(target, 0o600)
                     # Flush encrypted output before declaring success.
                     with target.open("rb") as handle:
@@ -734,7 +767,7 @@ class Maintenance:
                     manifest_file=Path(temporary)/'manifest.json'
                     write(manifest_file,manifest)
                     with (self.data/'secrets/backup-key').open('rb') as key,target.open('xb') as encrypted:
-                        process=subprocess.Popen(['gpg','--batch','--pinentry-mode','loopback','--passphrase-fd',str(key.fileno()),'--symmetric','--cipher-algo','AES256','--output','-'],pass_fds=(key.fileno(),),stdin=subprocess.PIPE,stdout=encrypted,stderr=subprocess.DEVNULL)
+                        process=subprocess.Popen([*BACKUP_GPG,str(key.fileno()),'--symmetric','--cipher-algo','AES256','--output','-'],pass_fds=(key.fileno(),),stdin=subprocess.PIPE,stdout=encrypted,stderr=subprocess.DEVNULL)
                         try:
                             with tarfile.open(fileobj=process.stdin,mode='w|') as tar:
                                 tar.add(manifest_file,arcname='manifest.json')
@@ -828,18 +861,21 @@ class Maintenance:
             raise
 
     def extract_recovery_archive(self, filename, destination):
-        """Decrypt into an encrypted temporary directory; refuse archive aliasing."""
+        """Verify decryption before reading an anonymous file on the recovery volume."""
         archive = Path(filename)
         if archive.is_symlink() or not archive.is_file() or archive.suffix != '.gpg':
             raise ValueError('Recovery requires a regular encrypted checkpoint archive')
         archive = archive.resolve(strict=True)
         destination = Path(destination)
         destination.mkdir(mode=0o700)
-        plaintext = destination.parent / (destination.name + '.tar')
-        with (self.data/'secrets/backup-key').open('rb') as key:
-            run(['gpg','--batch','--pinentry-mode','loopback','--passphrase-fd',str(key.fileno()),'--decrypt','--output',plaintext,archive],pass_fds=(key.fileno(),),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        try:
-            with tarfile.open(plaintext) as tar:
+        # GPG may emit plaintext before reporting an integrity failure.
+        # Keep those bytes unnamed and wait for a successful exit before parsing.
+        with tempfile.TemporaryFile(dir=destination.parent) as plaintext:
+            with (self.data/'secrets/backup-key').open('rb') as key:
+                run([*BACKUP_GPG, str(key.fileno()), '--decrypt', '--output', '-', archive],
+                    pass_fds=(key.fileno(),), stdout=plaintext, stderr=subprocess.DEVNULL)
+            plaintext.seek(0)
+            with tarfile.open(fileobj=plaintext) as tar:
                 seen, total = set(), 0
                 for member in tar:
                     from recovery_chain import safe_relative
@@ -856,15 +892,13 @@ class Maintenance:
                 # Python's data filter deliberately discards archive ownership.
                 options = {'filter':'fully_trusted'} if hasattr(tarfile,'fully_trusted_filter') else {}
                 tar.extractall(destination,numeric_owner=True,**options)
-            manifest_file = destination/'manifest.json'
-            if not manifest_file.is_file() or manifest_file.stat().st_size > 128*1024**2:
-                raise ValueError('Recovery archive manifest is unavailable or excessive')
-            manifest = json.loads(manifest_file.read_text())
-            inventory(manifest.get('files'))
-            verify_checkpoint_files(destination,manifest['files'])
-            return manifest
-        finally:
-            plaintext.unlink(missing_ok=True)
+        manifest_file = destination/'manifest.json'
+        if not manifest_file.is_file() or manifest_file.stat().st_size > 128*1024**2:
+            raise ValueError('Recovery archive manifest is unavailable or excessive')
+        manifest = json.loads(manifest_file.read_text())
+        inventory(manifest.get('files'))
+        verify_checkpoint_files(destination,manifest['files'])
+        return manifest
 
     def restore_chain_verify(self, filename):
         """Rehearse a declared recovery boundary on a network-isolated MySQL copy."""
@@ -889,15 +923,9 @@ class Maintenance:
             verify_document_candidate(candidate,base['recoveryBase']['documents'])
             for folder, manifest in zip(folders,increments):
                 apply_document_increment(candidate,folder,manifest)
-                for name in manifest['files']:
+                for name, digest in manifest['files'].items():
                     if name.startswith('mysql/') or name.startswith('mysql-keyring/') or name == 'quota/projects.json':
-                        source, target = folder/name, candidate/name
-                        if target.is_symlink() or candidate.resolve() not in target.resolve().parents:
-                            raise ValueError('Recovery file exceeds the isolated candidate')
-                        if name.startswith('mysql/') and target.exists():
-                            raise ValueError('Incremental binary log would overwrite its base')
-                        target.parent.mkdir(parents=True,exist_ok=True)
-                        shutil.copyfile(source,target)
+                        copy_recovery_file(candidate, folder, name, digest)
             # Append only the validated contiguous file names. MySQL serves native
             # encrypted logs through its own keyring; they are never decrypted on disk.
             binlog_index = candidate/'mysql/mysql-bin.index'

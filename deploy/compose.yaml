@@ -84,7 +84,10 @@ services:
   redis:
     <<: *service
     image: ${REDIS_IMAGE:?}
-    command: ["redis-server", "/etc/autosoft/redis/redis.conf"]
+    # Keep new data private without invoking the image's automatic module loader.
+    user: "999:999"
+    entrypoint: ["/bin/sh"]
+    command: ["-ec", "umask 077 && exec /usr/local/bin/redis-server /etc/autosoft/redis/redis.conf"]
     networks: [cache]
     volumes:
       - ${DATA_DIR:?}/redis:/data:Z
@@ -95,6 +98,9 @@ services:
   rabbitmq:
     <<: *service
     image: ${RABBITMQ_IMAGE:?}
+    # Match the protected data, TLS key and definitions provisioned by bootstrap.
+    # Alpine and Debian entrypoints otherwise select different numeric owners.
+    user: "999:999"
     hostname: rabbitmq
     networks: [queue, observability]
     volumes:
@@ -186,7 +192,13 @@ services:
     <<: *service
     stop_grace_period: 60s
     image: ${PLATFORM_IMAGE:?}
-    command: ["node", "--import", "tsx", "apps/control/src/worker-main.ts"]
+    command: ["node", "apps/control/src/worker-main.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/readyz',{signal:AbortSignal.timeout(2000),redirect:'error'}).then(r=>process.exit(r.status===200?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
     environment: *platform-env
     networks: [database, cache, queue, identity, runtime, observability, outbound]
     volumes: *platform-volumes
@@ -328,6 +340,8 @@ services:
 
   caddy:
     <<: *service
+    # Only the guarded boot sequence may restore ingress after a daemon restart.
+    restart: "no"
     image: ${CADDY_IMAGE:?}
     user: "10001:10001"
     cap_drop: [ALL]

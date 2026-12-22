@@ -61,6 +61,9 @@ systemctl() {
 ''' + body
         return subprocess.run([BASH, '-c', program, 'runtime-gate-control', shell_path(SOURCE), shell_path(self.config), shell_path(self.units), shell_path(self.guard), shell_path(self.root)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
     def persistent_guards(self):
+        socket = self.units / 'docker.socket.d'
+        socket.mkdir(exist_ok=True)
+        (socket / 'autosoft-storage.conf').write_text('[Unit]\nRequiresMountsFor=/synthetic-encrypted\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\nConditionPathIsMountPoint=/synthetic-encrypted\n', encoding='utf8', newline='\n')
         for unit in ('docker.service', 'containerd.service'):
             directory = self.units / (unit + '.d'); directory.mkdir(exist_ok=True)
             (directory / 'autosoft-storage.conf').write_text('[Unit]\nRequiresMountsFor=/synthetic-encrypted\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\n[Service]\nExecStartPre=/bin/bash ' + shell_path(self.guard) + '\n', encoding='utf8', newline='\n')
@@ -112,6 +115,16 @@ systemctl() {
         self.assertEqual((ready.read_bytes(), ready.stat().st_ino, ready.stat().st_mtime_ns), before)
         self.assertEqual(ready.read_bytes(), b'encrypted-runtime-bootstrap-v1\n')
         self.assertEqual((self.root / 'guard-calls').read_text().splitlines(), ['checked', 'checked'])
+    def test_socket_waits_for_the_mount_even_with_valid_daemon_guards(self):
+        self.prepare()
+        self.persistent_guards()
+        path = self.units / 'docker.socket.d/autosoft-storage.conf'
+        path.write_bytes(path.read_bytes().replace(b'ConditionPathIsMountPoint=/synthetic-encrypted', b'ConditionPathIsMountPoint=/'))
+        result = self.run_shell('complete_runtime_gate "$config" "$units" "$data" "$guard"\n')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.config / 'runtime-bootstrap.ready').exists())
+        self.assertFalse((self.root / 'guard-calls').exists())
+
     def test_existing_ready_marker_is_closed_even_when_storage_guard_is_now_missing(self):
         self.prepare(); self.persistent_guards()
         self.assertEqual(self.run_shell('complete_runtime_gate "$config" "$units" "$data" "$guard"\n').returncode, 0)

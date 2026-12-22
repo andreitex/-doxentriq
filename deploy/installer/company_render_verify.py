@@ -87,6 +87,8 @@ def verify(B,io,*,source_verifier):
         hosts=[urllib.parse.urlsplit(cfg[name]).hostname for name in ('admin_origin','apps_base_url','auth_origin')]
         for host in [*hosts,'probe.'+hosts[1]]:
             run(['verify','-x509_strict','-CAfile',ca,'-purpose','sslserver','-verify_hostname',host,str(data/'public-tls/server.crt')])
+    else:
+        require(callable(io.acme_verifier));io.acme_verifier(io)
     io.check()
     return dict(scope='RENDER_OUTPUTS_ONLY',status='independently-verified',files=len(io.files),
         servicesActivated=False,identityProvisioned=False,backupReady=False)

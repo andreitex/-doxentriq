@@ -27,10 +27,12 @@ def model():
             labels={'io.autosoft.managed':'true'},restart='unless-stopped',security_opt=['no-new-privileges:true'],mem_limit=str(P.MEMORY[service]),command=None,entrypoint=None,
             logging=dict(driver='journald',options={'tag':'autosoft/{{.Name}}'}),volumes=[dict(type='bind',source=DATA+'/'+s,target=t,
                 read_only=ro,bind=dict(selinux=label)) for s,t,ro,label in P.BINDS[service]])
-        if service=='mysql':row['user']='999:999'
+        if service in ('mysql','rabbitmq'):row['user']='999:999'
         if service=='rabbitmq':row['hostname']='rabbitmq'
         if service in P.HEALTH:row['healthcheck']=copy.deepcopy(P.HEALTH[service])
-        if service=='redis':row['command']=['redis-server','/etc/autosoft/redis/redis.conf']
+        if service=='redis':
+            row.update(user='999:999',entrypoint=['/bin/sh'],
+                command=['-ec','umask 077 && exec /usr/local/bin/redis-server /etc/autosoft/redis/redis.conf'])
         if service=='keycloak':row.update(entrypoint=['/bin/bash','/etc/autosoft/keycloak-start.sh'],depends_on={'mysql':{'condition':'service_healthy','required':True}})
         if service=='registry':row['ports']=[dict(mode='ingress',host_ip='127.0.0.1',target=5000,published='5000',protocol='tcp')]
         rows[service]=row

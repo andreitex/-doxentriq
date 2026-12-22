@@ -81,12 +81,41 @@ class EffectsControls(unittest.TestCase):
         self.assertFalse(f.t.backend.handles); self.assertFalse(f.V._ISSUED_PLATFORM_SOURCES)
         f.reopen(); effects=list(f.t.backend.effects)
         with f.q.held() as held,f.session.hold(arguments) as parent:
+            now=f.t.storage.last_host_probe
+            f.t.files.clock=lambda:now
             borrowed=set(f.t.backend.handles)
             observation=self.verify(f,held,parent,E.STAGES[1],proposed,result)
+            self.assertLess(f.t.storage.host_probes,20)
             self.assertEqual(observation['operationResult'],result)
             self.assertEqual(set(f.t.backend.handles),borrowed)
             self.assertNotIn(f.session.path+'/'+E.STAGES[1]+'.confirmed',f.session.system.metas)
         self.assertEqual(f.t.backend.effects,effects)
+
+    def test_reread_stops_on_next_sample_or_forced_inventory_boundary(self):
+        for elapsed in (5,0):
+            with self.subTest(elapsed=elapsed):
+                f=self.fixture(); arguments,proposed,result=self.store(f)
+                backend=f.t.backend; effects=list(backend.effects); borrowed=set(backend.handles)
+                now=[f.t.storage.last_host_probe]; f.t.files.clock=lambda:now[0]
+                leaves=sorted(path for path in backend.nodes if path.startswith(result['root']+'/'))
+                target=backend.nodes[leaves[0 if elapsed else -1]]
+                drift=[]; inventory=[]; names=backend.names
+                def change(fd,count,offset):
+                    node=backend.handles[fd]
+                    if node is target and not drift:
+                        drift.append(backend.next_fd); now[0]+=elapsed
+                        f.t.runner.container=True
+                    return node['raw'][offset:offset+count]
+                def observe(fd,maximum):
+                    if fd not in borrowed:inventory.append(fd)
+                    return names(fd,maximum)
+                backend.pread_hook=change;backend.names=observe
+                with f.q.held() as held,f.session.hold(arguments) as parent:
+                    with self.assertRaisesRegex(B.SeedUnavailable,'seed_writer_present'):
+                        self.verify(f,held,parent,E.STAGES[0],proposed,result)
+                self.assertEqual(drift,[backend.next_fd]);self.assertEqual(inventory,[])
+                self.assertEqual(set(backend.handles),borrowed)
+                self.assertEqual(backend.effects,effects)
 
     def test_tampered_bytes_with_same_metadata_cannot_pass_terminal_journal(self):
         f=self.fixture(); arguments,proposed,result=self.store(f)

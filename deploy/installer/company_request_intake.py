@@ -6,6 +6,7 @@ matching self-generated receipt is not initial verifier trust. Original children
 still authenticate release signatures/source and own installation admission.
 """
 import argparse
+import ast
 import base64
 import hashlib
 import json
@@ -14,10 +15,11 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import sys
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 import uuid
 
 PACKAGED = None  # @REQUEST_INTAKE_INPUTS@
+PUBLIC_SERVICES = False  # @REQUEST_INTAKE_PUBLIC_SERVICES@
 BASE = PurePosixPath('/opt/autosoft-company')
 PACKAGE = BASE/'bootstrap'
 REQUESTS = BASE/'requests'
@@ -121,12 +123,18 @@ def validate_defaults(raw, foundation, request):
     require(value['foundation']['releaseSha256']!=value['platform']['releaseSha256']
             and value['foundation']['bundleRoot']!=value['platform']['bundleRoot'],
             'Foundation and platform releases must be distinct.')
+    artifact=getattr(foundation,'RUNTIME_ARTIFACT',None)
+    if artifact is not None:
+        descriptor=artifact['descriptor']
+        require(value['runscVersion']==descriptor['runscVersion']
+                and value['runscSha512']==descriptor['archive']['sha512'],
+                'The gVisor version or archive checksum differs from the company delivery.')
     request_pair(value,dict(dataDir='/srv/intake-validation',backingFile='/var/lib/intake-validation.luks',capacityGiB=32),
                  'a'*32,foundation,request)
     return value
 
 
-def build(template, foundation_raw, request_raw, defaults_raw, public_key):
+def build(template, foundation_raw, request_raw, defaults_raw, public_key, *, public_services=False):
     """Trusted producer only; data/captures remain bound by outer delivery."""
     captures={}
     for name,raw in (('foundation',foundation_raw),('request',request_raw)):
@@ -138,16 +146,70 @@ def build(template, foundation_raw, request_raw, defaults_raw, public_key):
     marker=b'PACKAGED = None  # '+b'@REQUEST_INTAKE_INPUTS@'
     require(type(template) is bytes and template.count(marker)==1,'Intake template marker is unavailable.')
     result=template.replace(marker,b'PACKAGED = '+repr(captures).encode('ascii'))
+    require(type(public_services)is bool,'Exact company producer mode required.')
+    mode=b'PUBLIC_SERVICES = False  # '+b'@REQUEST_INTAKE_PUBLIC_SERVICES@'
+    require(result.count(mode)==1,'Guided intake command boundary changed.')
+    result=result.replace(mode,b'PUBLIC_SERVICES = '+repr(public_services).encode('ascii'))
     require(len(result)<=FILES['company-request-intake.py'],'Packaged intake helper exceeds its limit.')
     return result
 
 
-def delivery_receipt(records):
-    require(type(records) is dict and set(records)==set(FILES),'Delivery must contain the exact intake package.')
+def foundation_delivery_data(raw):
+    """Read producer literals as data; never execute a delivered worker here."""
+    require(type(raw)is bytes and 0<len(raw)<=FILES['company_install.py'],'Bounded foundation source is required.')
+    names=('PREREQUISITE_INPUTS','TRUSTED_CODE');values={}
+    for node in ast.parse(raw).body:
+        if isinstance(node,ast.Assign)and len(node.targets)==1 and isinstance(node.targets[0],ast.Name)and node.targets[0].id in names:
+            name=node.targets[0].id
+            require(name not in values,'Duplicate foundation delivery literal.')
+            values[name]=ast.literal_eval(node.value)
+    require(set(values)==set(names),'Foundation delivery literals are unavailable.')
+    return SimpleNamespace(**values)
+
+
+def prerequisite_files(foundation):
+    """Derive only two data members from the authenticated foundation worker."""
+    metadata=foundation.PREREQUISITE_INPUTS
+    if metadata is None:return {}
+    require(type(metadata)is dict and set(metadata)=={'schemaVersion','scope','platform','backendSha256','profile','snapshot'}
+        and type(metadata['schemaVersion'])is int and metadata['schemaVersion']==1
+        and metadata['scope']=='COMPANY_EXTERNAL_NOOP_PREREQUISITE_INPUTS','Unsupported prerequisite delivery metadata.')
+    platform=metadata['platform']
+    require(type(platform)is dict and set(platform)=={'osId','versionId','architecture'}
+        and platform['osId']=='rocky'and platform['architecture']=='x86_64'
+        and type(platform['versionId'])is str and re.fullmatch(r'(?:9\.(?:[4-9]|[1-9][0-9])|10\.[1-9][0-9]?)',platform['versionId'])is not None,'Exact prerequisite delivery platform required.')
+    for name in ('company_prerequisites.py','company_prerequisite_inputs.py','company_prerequisite_runtime.py'):
+        row=foundation.TRUSTED_CODE[name]
+        require(type(row)is dict and set(row)=={'bytes','sha256','base64'}
+            and type(row['bytes'])is int and 0<row['bytes']<=131072
+            and type(row['base64'])is str and len(row['base64'])<=174764,'Invalid prerequisite source capture.')
+        raw=base64.b64decode(row['base64'],validate=True)
+        require(len(raw)==row['bytes'] and sha(raw)==row['sha256'],'Prerequisite source capture changed.')
+    require(metadata['backendSha256']==foundation.TRUSTED_CODE['company_prerequisite_runtime.py']['sha256'],'Prerequisite backend identity differs.')
+    result={}
+    for kind,suffix,limit in (('profile','.profile.json',2*1024**2),('snapshot','.rpmdb.json',16384)):
+        row=metadata[kind]
+        require(type(row)is dict and set(row)=={'bytes','sha256'}and type(row['bytes'])is int and 0<row['bytes']<=limit
+            and type(row['sha256'])is str and re.fullmatch('[a-f0-9]{64}',row['sha256'])is not None and row['sha256']!='0'*64,'Invalid prerequisite delivery member.')
+        result['prerequisites/'+row['sha256']+suffix]=dict(row)
+    require(metadata['profile']['sha256']!=metadata['snapshot']['sha256'],'Distinct prerequisite data required.')
+    return result
+
+
+def delivery_files(foundation=None):
+    extra={}if foundation is None else prerequisite_files(foundation)
+    return {**FILES,**{name:row['bytes']for name,row in extra.items()}},extra
+
+
+def delivery_receipt(records,*,foundation=None):
+    limits,extra=delivery_files(foundation)
+    require(type(records) is dict and set(records)==set(limits),'Delivery must contain the exact intake package.')
     require(sum(map(len,records.values()))<=MAX_PACKAGE,'Delivery package exceeds its limit.')
-    lines=['company-guided-delivery-v1']
+    lines=['company-guided-delivery-v2'if extra else'company-guided-delivery-v1']
     for name,raw in sorted(records.items()):
-        require(type(raw) is bytes and 0<len(raw)<=FILES[name],'Delivery member exceeds its limit.')
+        require(type(raw) is bytes and 0<len(raw)<=limits[name],'Delivery member exceeds its limit.')
+        if name in extra:
+            require(len(raw)==extra[name]['bytes'] and sha(raw)==extra[name]['sha256'],'Prerequisite delivery data changed.')
         lines.append(name+' '+sha(raw)+' '+str(len(raw)))
     return ('\n'.join(lines)+'\n').encode('ascii')
 
@@ -168,8 +230,12 @@ class Inputs:
         self.requests_identity=foundation.identity(self.state.protected(REQUESTS,True))[:5]
         receipt=self.read(PACKAGE/'guided-delivery.txt',4096)
         require(sha(receipt)==expected,'Delivery receipt differs from the independently supplied digest.')
-        records={name:self.read(PACKAGE/name,limit) for name,limit in FILES.items()}
-        require(receipt==delivery_receipt(records),'Delivered files differ from the authenticated receipt.')
+        limits,extra=delivery_files(foundation)
+        if extra:
+            require(stat.S_IMODE(self.state.protected(PACKAGE/'prerequisites',True).st_mode)==0o700,
+                'Protected prerequisite directory is required.')
+        records={name:self.read(PACKAGE/name,limit) for name,limit in limits.items()}
+        require(receipt==delivery_receipt(records,foundation=foundation),'Delivered files differ from the authenticated receipt.')
         require(records['company_install.py']==base64.b64decode(PACKAGED['foundation']['base64'],validate=True),
                 'Intake and foundation validator origins differ.')
         self.defaults_raw=records['guided-request-defaults.json']
@@ -363,11 +429,16 @@ def show_next(paths):
     if paths is None:
         print('No setup input pair exists. Use --prepare-requests with the independently supplied delivery digest.')
         return
-    print('Doxentriq setup inputs are ready. To start private setup:')
+    if PUBLIC_SERVICES:
+        print('Doxentriq setup inputs are ready. This command starts public HTTPS services.')
+        print('Check the DNS records and certificate settings before continuing.')
+        action='--install-services'
+    else:
+        print('Doxentriq setup inputs are ready. This command runs private setup and keeps the public website disabled.')
+        action='--install-private'
     print('sudo env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C LANG=C HOME=/ TZ=UTC '
           '/bin/bash --noprofile --norc '+str(PACKAGE/'company-guided-private.sh')+
-          ' --install-private '+str(paths[0])+' '+str(paths[1]))
-    print('This development preview keeps the public website disabled until the remaining installation checks are complete.')
+          ' '+action+' '+str(paths[0])+' '+str(paths[1]))
 
 
 def main(argv=None):

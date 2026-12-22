@@ -168,7 +168,7 @@ class Controls(unittest.TestCase):
         def resolver(raw): seen.append(raw); return original(raw)
         with patch.object(self.V, 'verified_resolver', side_effect=resolver): result=self.F.verify()
         self.assertEqual(seen, [(self.F.sources/'scripts/resolve-images.py').read_bytes()])
-        self.assertEqual(result['sourceFileCount'],44); self.assertIs(result['signatureVerified'],True); self.assertIs(result['sourceAuthenticated'],True)
+        self.assertEqual(result['sourceFileCount'],46); self.assertIs(result['signatureVerified'],True); self.assertIs(result['sourceAuthenticated'],True)
         for name in ('productionAuthorized','nativeAuthorized','installerActivated','trustContinuesAfterReturn'): self.assertIs(result[name],False)
     def test_signature_receives_exact_object_later_parsed(self):
         original=self.V.decode; seen=[]
@@ -437,7 +437,7 @@ class DeploymentControls(unittest.TestCase):
             seen.append(raw);return original(raw)
         with patch.object(self.V,'verified_resolver',side_effect=resolver):result=self.F.complete()
         self.assertEqual(seen,[(self.F.sources/'scripts/resolve-images.py').read_bytes()])
-        self.assertEqual(result['sourceFileCount'],44);self.assertEqual(result['deploymentFileCount'],10)
+        self.assertEqual(result['sourceFileCount'],46);self.assertEqual(result['deploymentFileCount'],10)
         self.assertIs(result['deploymentAuthenticated'],True);self.assertIs(result['signatureVerified'],True)
         for key in ('productionAuthorized','nativeAuthorized','installerActivated','trustContinuesAfterReturn'):self.assertIs(result[key],False)
         self.assertFalse(self.F.files.records);self.assertFalse(self.F.files.dirs)
@@ -450,7 +450,18 @@ class DeploymentControls(unittest.TestCase):
         release=copy.deepcopy(original);release['files']['unexpected.json']=dict(bytes=1,sha256='a'*64)
         self.F.write_release(release);self.denied()
         self.F.refresh();self.denied()
-        self.assertEqual(self.F.verify()['sourceFileCount'],44)
+        self.assertEqual(self.F.verify()['sourceFileCount'],46)
+    def test_signed_host_catalog_requires_both_maintenance_helpers_before_resolver(self):
+        helpers = {'scripts/installation-status.py', 'scripts/boot_binding_refresh.py'}
+        self.assertTrue(helpers.issubset(self.V.COMPANY_SOURCES))
+        for missing in (helpers, *({name} for name in sorted(helpers))):
+            manifest = self.F.manifest()
+            manifest['files'] = [row for row in manifest['files'] if row['path'] not in missing]
+            with self.subTest(missing=missing), patch.object(self.F,'manifest',return_value=manifest):
+                self.F.refresh_deployment()
+                with patch.object(self.V,'verified_resolver') as resolver:
+                    self.denied()
+                    resolver.assert_not_called()
     def test_deployment_manifest_omission_extra_duplicate_order_and_traversal(self):
         original=self.F.deployment()
         changes=[lambda m:m['files'].pop(),lambda m:m['files'].append(dict(m['files'][0])),
@@ -459,8 +470,9 @@ class DeploymentControls(unittest.TestCase):
         for change in changes:
             manifest=copy.deepcopy(original);change(manifest);self.F.refresh_deployment(deployment=manifest)
             with patch.object(self.V,'verified_resolver') as resolver:self.denied();resolver.assert_not_called()
-    def test_missing_actual_template_and_compose_or_config_tampering(self):
-        for name in ('deploy/compose.yaml','deploy/config/mysql.cnf','deploy/config/squid.conf'):
+    def test_missing_or_changed_templates_and_maintenance_helpers(self):
+        for name in ('deploy/compose.yaml','deploy/config/mysql.cnf','deploy/config/squid.conf',
+                     'scripts/installation-status.py','scripts/boot_binding_refresh.py'):
             path=self.F.sources/name;original=path.read_bytes()
             path.unlink()
             with patch.object(self.V,'verified_resolver') as resolver:self.denied();resolver.assert_not_called()
@@ -618,7 +630,7 @@ class HeldDeploymentControls(unittest.TestCase):
             for rows in (view.sources,view.templates):
                 for name,raw in rows.items():self.assertEqual(raw,(self.F.sources/name).read_bytes())
             for name,raw in view.configs.items():self.assertEqual(raw,(self.F.bundle/name).read_bytes())
-            self.assertEqual(len(self.F.files.records),62);self.assertTrue(self.F.files.dirs)
+            self.assertEqual(len(self.F.files.records),64);self.assertTrue(self.F.files.dirs)
             self.assertFalse(any(e[0]=='close' for e in self.F.files.events));view.recheck()
             for key in ('productionAuthorized','nativeAuthorized','installerActivated','trustContinuesAfterReturn'):
                 self.assertIs(view.metadata[key],False)
@@ -769,7 +781,7 @@ class RawProvenanceControls(unittest.TestCase):
             self.assertEqual(hashlib.sha256(message).hexdigest(),view.metadata['releaseSha256'])
             self.assertEqual(hashlib.sha256(self.V.public_der(public)).hexdigest(),self.F.fingerprint)
             opened=[e[1] for e in self.F.files.events if e[0]=='open' and not e[2]]
-            self.assertEqual(len(opened),62);self.assertEqual(len(set(opened)),62)
+            self.assertEqual(len(opened),64);self.assertEqual(len(set(opened)),64)
             events=list(self.F.files.events)
             with patch.object(self.F.files,'open',side_effect=AssertionError('unexpected provenance open')),patch.object(self.F.files,'read',side_effect=AssertionError('unexpected provenance read')):
                 self.assertEqual(dict(view.provenance),expected)

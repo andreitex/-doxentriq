@@ -1,0 +1,1566 @@
+{
+  "composeBinarySha256": "fabeb8eb60a97653405ee266f06b9aafec3bfb59e5def40ff4b7ca16571f1a4a",
+  "inputs": {
+    "cfg": {
+      "admin_origin": "https://admin.example.invalid",
+      "apps_base_url": "https://apps.example.invalid",
+      "auth_origin": "https://auth.example.invalid",
+      "job_budget_usd": 1,
+      "monthly_budget_usd": 30,
+      "owner_subject": "00000000-0000-4000-8000-000000000001"
+    },
+    "composeSourceSha256": "423727467a187dfc7f5e882862e8d58d7bf05705834cfb4c193bd5385b38645e",
+    "data": "/fixture/data",
+    "dockerGid": 995,
+    "images": {
+      "caddy": "registry.example.invalid/infra/caddy@sha256:d6e0ff2b7a534a9750d13545971476557164f72cb92ad74be7f145491ec4acf4",
+      "dependency_proxy": "registry.example.invalid/infra/dependency_proxy@sha256:43f7918910b0203e0ee91bcccec7ce569f21850b8838b727a706a7a6ac69abee",
+      "grafana": "registry.example.invalid/infra/grafana@sha256:cace491b69555e8d0f77747d47ae54e31ce4cc322fe51a7bdcf64402f3676ebf",
+      "keycloak": "registry.example.invalid/infra/keycloak@sha256:d63f4a0cdaab52726d1ce895e4ac8c3507049e617b0a97d0a0af508bdad34a8d",
+      "lego": "registry.example.invalid/infra/lego@sha256:42ee150e0f7c475178a78cf34795a4398eb968dc28e104f857240538f860a54f",
+      "loki": "registry.example.invalid/infra/loki@sha256:982945308d3682d16636fd628c314e293499e99c00120acd9b693f5ab16e1648",
+      "mysql": "registry.example.invalid/infra/mysql@sha256:430005175c4c7810996d3481f0dbc3ec01103d6abcc5beec5db4b3f1eae35047",
+      "otel": "registry.example.invalid/infra/otel@sha256:6b9cc15d4404b66313b1fb961b91c913ad791c3fcbe453ac82d90faaf6834540",
+      "platform": "registry.example.invalid/infra/platform@sha256:d294fcce0cc88587843099d85dd805aeef1b09a63b0db1dd3e4dc62a343c1db5",
+      "prometheus": "registry.example.invalid/infra/prometheus@sha256:1809f7cd0c75acf34f56d8c19782b99c6b5fcd14128a3cc79aca38a4f94af3ff",
+      "rabbitmq": "registry.example.invalid/infra/rabbitmq@sha256:7b173343f539cdc4641952d5c22e1c9d4f457dfa01dca802cba19afea60d0977",
+      "redis": "registry.example.invalid/infra/redis@sha256:34fb46c847bb9df96e5205a39d382f648a6e8dce1e014cd85b4ca6a88d88ed03",
+      "registry": "registry.example.invalid/infra/registry@sha256:872491a30d60d598962de6e7b834ab76b2aa65fbab102c6ebaaae6acdc238822",
+      "runtime": "registry.example.invalid/infra/runtime@sha256:d92c6a81b2ff50096bcda80885427d1f59a25b5f483f7055523504925d16ab23",
+      "trivy": "registry.example.invalid/infra/trivy@sha256:1ff023b5ac2e3d6a5550e2534eb6750e045e53df1bfa1f543b210a5749a132f6"
+    },
+    "source": "/fixture/source"
+  },
+  "model": {
+    "name": "autosoft",
+    "networks": {
+      "artifact": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_artifact"
+      },
+      "cache": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_cache"
+      },
+      "database": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_database"
+      },
+      "dependency": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_dependency"
+      },
+      "edge": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_edge"
+      },
+      "identity": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_identity"
+      },
+      "ingress": {
+        "ipam": {},
+        "name": "autosoft_ingress"
+      },
+      "observability": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_observability"
+      },
+      "outbound": {
+        "ipam": {},
+        "name": "autosoft_outbound"
+      },
+      "queue": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_queue"
+      },
+      "runtime": {
+        "internal": true,
+        "ipam": {},
+        "name": "autosoft_runtime"
+      }
+    },
+    "services": {
+      "broker": {
+        "cap_drop": [
+          "ALL"
+        ],
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "APPS_BASE_URL": "https://apps.example.invalid",
+          "APP_DIRECTORY_AUTHORIZATION_ENABLED": "0",
+          "APP_NETWORK_POOL": "",
+          "APP_TLS_CA_CERT_FILE": "/run/secrets/app-issuer.crt",
+          "APP_TLS_CA_KEY_FILE": "/run/secrets/app-issuer.key",
+          "AUTH_ORIGIN": "https://auth.example.invalid",
+          "BROKER_APPROVAL_KEY_FILE": "/run/secrets/publication-proof-key",
+          "BROKER_TOKEN_FILE": "/run/secrets/broker-token",
+          "BROKER_VAULT_KEY_FILE": "/run/secrets/vault-key",
+          "CADDY_ADMIN_SOCKET_FILE": "/run/caddy/admin.sock",
+          "CADDY_SERVER_NAME": "apps",
+          "DATA_DIR": "/data/runtime",
+          "DEPENDENCY_NETWORK": "autosoft_dependency",
+          "DEPENDENCY_PROXY_URL": "http://dependency-proxy:3128",
+          "DOCKER_CONFIG": "/run/secrets",
+          "FILESYSTEM_SOURCE_CATALOG": "/etc/autosoft/filesystem-sources.json",
+          "HOST_DATA_DIR": "/fixture/data",
+          "HOST_RUNTIME_DIR": "/fixture/data/runtime",
+          "HOST_SECURITY_CACHE_DIR": "/fixture/data/security-cache",
+          "HOST_WORKSPACE_ROOT": "/fixture/data/workspaces",
+          "INTERNAL_CA_FILE": "/etc/autosoft/ca.crt",
+          "KEYCLOAK_CA_FILE": "/etc/autosoft/ca.crt",
+          "KEYCLOAK_CLIENT_ID": "autosoft-provisioner",
+          "KEYCLOAK_CLIENT_SECRET_FILE": "/run/secrets/keycloak-client",
+          "KEYCLOAK_DIRECTORY_READER_SECRET_FILE": "/run/secrets/keycloak-directory-reader",
+          "KEYCLOAK_INTERNAL_URL": "https://keycloak:8443",
+          "KEYCLOAK_PLATFORM_CLIENT_ID": "platform-provisioner",
+          "KEYCLOAK_PLATFORM_CLIENT_SECRET_FILE": "/run/secrets/keycloak-platform-client",
+          "KEYCLOAK_PROVISIONER_REALM": "master",
+          "KEYCLOAK_REALM": "platform",
+          "KEYCLOAK_URL": "https://keycloak:8443",
+          "LISTEN_ADDR": ":8090",
+          "MODE": "broker",
+          "MYSQL_CA_FILE": "/etc/autosoft/ca.crt",
+          "MYSQL_HOST": "mysql",
+          "MYSQL_PASSWORD_FILE": "/run/secrets/mysql-provisioner",
+          "MYSQL_PROVISIONER_PASSWORD_FILE": "/run/secrets/mysql-provisioner",
+          "MYSQL_USER": "provisioner",
+          "OWNER_SUBJECT": "00000000-0000-4000-8000-000000000001",
+          "PACKAGER_TOKEN_FILE": "/run/secrets/broker-token",
+          "PACKAGER_URL": "https://packager:8091",
+          "PORT": "8090",
+          "QUOTA_HELPER_SOCKET_FILE": "/run/autosoft/quota.sock",
+          "QUOTA_HELPER_TOKEN_FILE": "/run/secrets/quota-token",
+          "RABBITMQ_ADMIN_PASSWORD_FILE": "/run/secrets/rabbitmq-admin",
+          "RABBITMQ_ADMIN_USER": "provisioner",
+          "RABBITMQ_CA_FILE": "/etc/autosoft/ca.crt",
+          "RABBITMQ_MANAGEMENT_URL": "https://rabbitmq:15671",
+          "REDIS_ADMIN_PASSWORD_FILE": "/run/secrets/redis-admin",
+          "REDIS_CA_FILE": "/etc/autosoft/ca.crt",
+          "REDIS_PASSWORD_FILE": "/run/secrets/redis-admin",
+          "REDIS_URL": "rediss://redis:6379",
+          "REDIS_USER": "provisioner",
+          "REGISTRY_CA_FILE": "/etc/autosoft/ca.crt",
+          "REGISTRY_URL": "https://registry:5000",
+          "RUNSC_RUNTIME": "runsc",
+          "RUNTIME_MANIFEST_PATH": "/etc/autosoft/runtime-manifest.json",
+          "SERVER_TLS_CERT_FILE": "/etc/autosoft/tls/broker.crt",
+          "SERVER_TLS_KEY_FILE": "/etc/autosoft/tls/broker.key",
+          "STORAGE_QUOTA_ENFORCED": "1",
+          "WORKSPACE_ROOT": "/data/workspaces"
+        },
+        "group_add": [
+          "995"
+        ],
+        "image": "registry.example.invalid/infra/runtime@sha256:d92c6a81b2ff50096bcda80885427d1f59a25b5f483f7055523504925d16ab23",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "536870912",
+        "networks": {
+          "artifact": null,
+          "cache": null,
+          "database": null,
+          "dependency": null,
+          "edge": null,
+          "queue": null,
+          "runtime": null
+        },
+        "read_only": true,
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "stop_grace_period": "1m0s",
+        "tmpfs": [
+          "/tmp:size=128m,mode=1777"
+        ],
+        "user": "10001:10001",
+        "volumes": [
+          {
+            "bind": {},
+            "source": "/var/run/docker.sock",
+            "target": "/var/run/docker.sock",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/run/autosoft",
+            "target": "/run/autosoft",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "source": "/fixture/data/caddy-admin",
+            "target": "/run/caddy",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "source": "/fixture/data/runtime",
+            "target": "/data/runtime",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "source": "/fixture/data/workspaces",
+            "target": "/data/workspaces",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/security-cache",
+            "target": "/data/security-cache",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/runtime-manifest.json",
+            "target": "/etc/autosoft/runtime-manifest.json",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/filesystem-sources.json",
+            "target": "/etc/autosoft/filesystem-sources.json",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/imports",
+            "target": "/data/imports",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/runtime",
+            "target": "/run/secrets",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/broker",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/ca.crt",
+            "target": "/etc/autosoft/ca.crt",
+            "type": "bind"
+          }
+        ]
+      },
+      "caddy": {
+        "cap_add": [
+          "NET_BIND_SERVICE"
+        ],
+        "cap_drop": [
+          "ALL"
+        ],
+        "command": [
+          "caddy",
+          "run",
+          "--resume",
+          "--config",
+          "/etc/caddy/caddy.json"
+        ],
+        "entrypoint": null,
+        "image": "registry.example.invalid/infra/caddy@sha256:d6e0ff2b7a534a9750d13545971476557164f72cb92ad74be7f145491ec4acf4",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "536870912",
+        "networks": {
+          "edge": null,
+          "identity": null,
+          "ingress": null,
+          "observability": null,
+          "runtime": null
+        },
+        "ports": [
+          {
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "80",
+            "target": 80
+          },
+          {
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "443",
+            "target": 443
+          }
+        ],
+        "restart": "no",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "user": "10001:10001",
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/caddy.json",
+            "target": "/etc/caddy/caddy.json",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/public-tls",
+            "target": "/etc/autosoft/public-tls",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/ca.crt",
+            "target": "/etc/autosoft/ca.crt",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/caddy",
+            "target": "/data",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/caddy-config",
+            "target": "/config",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "source": "/fixture/data/caddy-admin",
+            "target": "/run/caddy",
+            "type": "bind"
+          }
+        ]
+      },
+      "control": {
+        "cap_drop": [
+          "ALL"
+        ],
+        "command": null,
+        "depends_on": {
+          "mysql": {
+            "condition": "service_healthy",
+            "required": true
+          },
+          "rabbitmq": {
+            "condition": "service_healthy",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "ADMIN_ORIGIN": "https://admin.example.invalid",
+          "ANTHROPIC_API_KEY_FILE": "/run/secrets/anthropic-key",
+          "APPS_BASE_URL": "https://apps.example.invalid",
+          "AUTH_MODE": "oidc",
+          "BROKER_APPROVAL_KEY_FILE": "/run/secrets/publication-proof-key",
+          "BROKER_TOKEN_FILE": "/run/secrets/broker-token",
+          "BROKER_URL": "https://broker:8090",
+          "CONTROL_TLS_CERT_FILE": "/etc/autosoft/tls/control.crt",
+          "CONTROL_TLS_KEY_FILE": "/etc/autosoft/tls/control.key",
+          "DATA_DIR": "/data/platform",
+          "JOB_BUDGET_USD": "1",
+          "METRICS_TOKEN_FILE": "/run/control-secrets/metrics-token",
+          "MODEL_CATALOG_FILE": "/etc/autosoft/models.json",
+          "MODEL_CATALOG_PATH": "/etc/autosoft/models.json",
+          "MONTHLY_BUDGET_USD": "30",
+          "MYSQL_CA_FILE": "/etc/autosoft/ca.crt",
+          "MYSQL_DATABASE": "platform",
+          "MYSQL_HOST": "mysql",
+          "MYSQL_PASSWORD_FILE": "/run/secrets/mysql-platform",
+          "MYSQL_PORT": "3306",
+          "MYSQL_TLS": "true",
+          "MYSQL_USER": "platform",
+          "NODE_ENV": "production",
+          "NODE_EXTRA_CA_CERTS": "/etc/autosoft/ca.crt",
+          "OIDC_CLIENT_ID": "autosoft-admin",
+          "OIDC_CLIENT_SECRET_FILE": "/run/secrets/oidc-client",
+          "OIDC_ISSUER": "https://auth.example.invalid/realms/platform",
+          "OPENAI_API_KEY_FILE": "/run/secrets/openai-key",
+          "OTEL_EXPORTER_OTLP_CERTIFICATE": "/etc/autosoft/ca.crt",
+          "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otel:4318",
+          "OWNER_SUBJECT": "00000000-0000-4000-8000-000000000001",
+          "PACKAGER_URL": "https://packager:8091",
+          "PORT": "3000",
+          "PUBLIC_ORIGIN": "https://admin.example.invalid",
+          "RABBITMQ_CA_FILE": "/etc/autosoft/ca.crt",
+          "RABBITMQ_URL_FILE": "/run/secrets/rabbitmq-url",
+          "REDIS_CA_FILE": "/etc/autosoft/ca.crt",
+          "REDIS_URL_FILE": "/run/secrets/redis-url",
+          "REPORT_TOKEN_FILE": "/run/control-secrets/report-token",
+          "SECRETS_KEY_FILE": "/run/secrets/secret-key",
+          "SECRET_KEY_FILE": "/run/secrets/secret-key",
+          "WORKSPACE_DIR": "/data/workspaces"
+        },
+        "image": "registry.example.invalid/infra/platform@sha256:d294fcce0cc88587843099d85dd805aeef1b09a63b0db1dd3e4dc62a343c1db5",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "1073741824",
+        "networks": {
+          "cache": null,
+          "database": null,
+          "edge": null,
+          "identity": null,
+          "observability": null,
+          "outbound": null,
+          "queue": null,
+          "runtime": null
+        },
+        "read_only": true,
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "stop_grace_period": "1m0s",
+        "tmpfs": [
+          "/tmp:size=128m,mode=1777"
+        ],
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "source": "/fixture/data/platform",
+            "target": "/data/platform",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "source": "/fixture/data/workspaces",
+            "target": "/data/workspaces",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/models.json",
+            "target": "/etc/autosoft/models.json",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/ca.crt",
+            "target": "/etc/autosoft/ca.crt",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/platform",
+            "target": "/run/secrets",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/control",
+            "target": "/run/control-secrets",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/control",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          }
+        ]
+      },
+      "dependency-proxy": {
+        "cap_drop": [
+          "ALL"
+        ],
+        "command": null,
+        "entrypoint": null,
+        "image": "registry.example.invalid/infra/dependency_proxy@sha256:43f7918910b0203e0ee91bcccec7ce569f21850b8838b727a706a7a6ac69abee",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "268435456",
+        "networks": {
+          "dependency": null,
+          "outbound": null
+        },
+        "read_only": true,
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "tmpfs": [
+          "/tmp:size=16m,mode=1777",
+          "/run:size=16m",
+          "/var/log/squid:size=16m",
+          "/var/spool/squid:size=16m"
+        ],
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/squid.conf",
+            "target": "/etc/squid/squid.conf",
+            "type": "bind"
+          }
+        ]
+      },
+      "grafana": {
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "GF_AUTH_ANONYMOUS_ENABLED": "false",
+          "GF_AUTH_BASIC_ENABLED": "false",
+          "GF_AUTH_DISABLE_LOGIN_FORM": "true",
+          "GF_AUTH_PROXY_AUTO_SIGN_UP": "true",
+          "GF_AUTH_PROXY_ENABLED": "true",
+          "GF_AUTH_PROXY_HEADER_NAME": "X-Auth-User",
+          "GF_AUTH_PROXY_HEADER_PROPERTY": "username",
+          "GF_SECURITY_ADMIN_PASSWORD__FILE": "/run/secrets/grafana-password",
+          "GF_SECURITY_ADMIN_USER": "owner",
+          "GF_SERVER_CERT_FILE": "/etc/autosoft/tls/grafana.crt",
+          "GF_SERVER_CERT_KEY": "/etc/autosoft/tls/grafana.key",
+          "GF_SERVER_MIN_TLS_VERSION": "TLS1.2",
+          "GF_SERVER_PROTOCOL": "https",
+          "GF_SERVER_ROOT_URL": "https://admin.example.invalid/telemetry/grafana/",
+          "GF_SERVER_SERVE_FROM_SUB_PATH": "true",
+          "GF_USERS_ALLOW_SIGN_UP": "false",
+          "GF_USERS_AUTO_ASSIGN_ORG_ROLE": "Viewer"
+        },
+        "image": "registry.example.invalid/infra/grafana@sha256:cace491b69555e8d0f77747d47ae54e31ce4cc322fe51a7bdcf64402f3676ebf",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "536870912",
+        "networks": {
+          "observability": null
+        },
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/grafana",
+            "target": "/var/lib/grafana",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/grafana-datasources.yml",
+            "target": "/etc/grafana/provisioning/datasources/default.yml",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/grafana",
+            "target": "/run/secrets",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/grafana",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          }
+        ]
+      },
+      "keycloak": {
+        "command": null,
+        "depends_on": {
+          "mysql": {
+            "condition": "service_healthy",
+            "required": true
+          }
+        },
+        "entrypoint": [
+          "/bin/bash",
+          "/etc/autosoft/keycloak-start.sh"
+        ],
+        "environment": {
+          "KC_DB": "mysql",
+          "KC_DB_URL": "jdbc:mysql://mysql:3306/keycloak?sslMode=VERIFY_IDENTITY&fallbackToSystemTrustStore=true",
+          "KC_DB_USERNAME": "keycloak",
+          "KC_HEALTH_ENABLED": "true",
+          "KC_HOSTNAME": "https://auth.example.invalid",
+          "KC_HOSTNAME_STRICT": "true",
+          "KC_HTTPS_CERTIFICATE_FILE": "/etc/autosoft/tls/keycloak.crt",
+          "KC_HTTPS_CERTIFICATE_KEY_FILE": "/etc/autosoft/tls/keycloak.key",
+          "KC_HTTP_ENABLED": "false",
+          "KC_METRICS_ENABLED": "true",
+          "KC_PROXY_HEADERS": "xforwarded",
+          "KC_TRUSTSTORE_PATHS": "/etc/autosoft/tls/ca.crt"
+        },
+        "image": "registry.example.invalid/infra/keycloak@sha256:d63f4a0cdaab52726d1ce895e4ac8c3507049e617b0a97d0a0af508bdad34a8d",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "1610612736",
+        "networks": {
+          "database": null,
+          "identity": null,
+          "outbound": null
+        },
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/keycloak-start.sh",
+            "target": "/etc/autosoft/keycloak-start.sh",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/realm.json",
+            "target": "/opt/keycloak/data/import/platform-realm.json",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/keycloak",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/keycloak",
+            "target": "/run/secrets",
+            "type": "bind"
+          }
+        ]
+      },
+      "loki": {
+        "command": [
+          "-config.file=/etc/loki/config.yml"
+        ],
+        "entrypoint": null,
+        "image": "registry.example.invalid/infra/loki@sha256:982945308d3682d16636fd628c314e293499e99c00120acd9b693f5ab16e1648",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "805306368",
+        "networks": {
+          "observability": null
+        },
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/loki.yml",
+            "target": "/etc/loki/config.yml",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/loki",
+            "target": "/loki",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/loki",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          }
+        ]
+      },
+      "mysql": {
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "MYSQL_ROOT_HOST": "localhost",
+          "MYSQL_ROOT_PASSWORD_FILE": "/run/secrets/mysql-root"
+        },
+        "healthcheck": {
+          "interval": "10s",
+          "retries": 30,
+          "test": [
+            "CMD-SHELL",
+            "mysqladmin --defaults-extra-file=/run/secrets/client.cnf ping --silent"
+          ],
+          "timeout": "5s"
+        },
+        "image": "registry.example.invalid/infra/mysql@sha256:430005175c4c7810996d3481f0dbc3ec01103d6abcc5beec5db4b3f1eae35047",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "2147483648",
+        "networks": {
+          "database": null
+        },
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "user": "999:999",
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/mysql",
+            "target": "/var/lib/mysql",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/mysql-keyring",
+            "target": "/var/lib/mysql-keyring",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/mysql.cnf",
+            "target": "/etc/mysql/conf.d/autosoft.cnf",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/mysqld.my",
+            "target": "/usr/sbin/mysqld.my",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/component_keyring_file.cnf",
+            "target": "/usr/lib64/mysql/plugin/component_keyring_file.cnf",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/mysql-init.sql",
+            "target": "/docker-entrypoint-initdb.d/01-autosoft.sql",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/mysql",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/mysql",
+            "target": "/run/secrets",
+            "type": "bind"
+          }
+        ]
+      },
+      "otel": {
+        "command": [
+          "--config=/etc/otel/config.yml"
+        ],
+        "entrypoint": null,
+        "image": "registry.example.invalid/infra/otel@sha256:6b9cc15d4404b66313b1fb961b91c913ad791c3fcbe453ac82d90faaf6834540",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "536870912",
+        "networks": {
+          "observability": null
+        },
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "user": "10001:10001",
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/otel.yml",
+            "target": "/etc/otel/config.yml",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/logs",
+            "target": "/var/log/autosoft",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/otel-offsets",
+            "target": "/var/lib/otel",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/otel",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          }
+        ]
+      },
+      "packager": {
+        "cap_drop": [
+          "ALL"
+        ],
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "BROKER_TOKEN_FILE": "/run/secrets/broker-token",
+          "DATA_DIR": "/data/runtime",
+          "INTERNAL_CA_FILE": "/etc/autosoft/ca.crt",
+          "LISTEN_ADDR": ":8091",
+          "MODE": "packager",
+          "PORT": "8091",
+          "REGISTRY_CA_FILE": "/etc/autosoft/ca.crt",
+          "REGISTRY_CREDENTIALS_FILE": "/run/secrets/registry.json",
+          "REGISTRY_URL": "https://registry:5000",
+          "RUNTIME_MANIFEST_PATH": "/etc/autosoft/runtime-manifest.json",
+          "SERVER_TLS_CERT_FILE": "/etc/autosoft/tls/packager.crt",
+          "SERVER_TLS_KEY_FILE": "/etc/autosoft/tls/packager.key"
+        },
+        "image": "registry.example.invalid/infra/runtime@sha256:d92c6a81b2ff50096bcda80885427d1f59a25b5f483f7055523504925d16ab23",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "1073741824",
+        "networks": {
+          "artifact": null,
+          "runtime": null
+        },
+        "read_only": true,
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "stop_grace_period": "1m0s",
+        "tmpfs": [
+          "/tmp:size=256m,mode=1777"
+        ],
+        "user": "10001:10001",
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/runtime/artifacts",
+            "target": "/data/runtime/artifacts",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/runtime-manifest.json",
+            "target": "/etc/autosoft/runtime-manifest.json",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/packager",
+            "target": "/run/secrets",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/packager",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/ca.crt",
+            "target": "/etc/autosoft/ca.crt",
+            "type": "bind"
+          }
+        ]
+      },
+      "prometheus": {
+        "command": [
+          "--config.file=/etc/prometheus/prometheus.yml",
+          "--web.config.file=/etc/prometheus/web.yml",
+          "--storage.tsdb.path=/prometheus",
+          "--storage.tsdb.retention.time=7d",
+          "--web.external-url=https://admin.example.invalid/telemetry/prometheus",
+          "--web.route-prefix=/"
+        ],
+        "entrypoint": null,
+        "image": "registry.example.invalid/infra/prometheus@sha256:1809f7cd0c75acf34f56d8c19782b99c6b5fcd14128a3cc79aca38a4f94af3ff",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "805306368",
+        "networks": {
+          "observability": null
+        },
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/prometheus.yml",
+            "target": "/etc/prometheus/prometheus.yml",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/prometheus",
+            "target": "/prometheus",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/metrics",
+            "target": "/run/secrets",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/prometheus-web.yml",
+            "target": "/etc/prometheus/web.yml",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/prometheus",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          }
+        ]
+      },
+      "rabbitmq": {
+        "command": null,
+        "entrypoint": null,
+        "healthcheck": {
+          "interval": "15s",
+          "retries": 20,
+          "test": [
+            "CMD",
+            "rabbitmq-diagnostics",
+            "-q",
+            "ping"
+          ],
+          "timeout": "10s"
+        },
+        "hostname": "rabbitmq",
+        "image": "registry.example.invalid/infra/rabbitmq@sha256:7b173343f539cdc4641952d5c22e1c9d4f457dfa01dca802cba19afea60d0977",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "1073741824",
+        "networks": {
+          "observability": null,
+          "queue": null
+        },
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "user": "999:999",
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/rabbitmq",
+            "target": "/var/lib/rabbitmq",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/rabbitmq.conf",
+            "target": "/etc/rabbitmq/rabbitmq.conf",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/rabbitmq-definitions.json",
+            "target": "/etc/rabbitmq/definitions.json",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/rabbitmq",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          }
+        ]
+      },
+      "redis": {
+        "command": [
+          "-ec",
+          "umask 077 && exec /usr/local/bin/redis-server /etc/autosoft/redis/redis.conf"
+        ],
+        "entrypoint": [
+          "/bin/sh"
+        ],
+        "image": "registry.example.invalid/infra/redis@sha256:34fb46c847bb9df96e5205a39d382f648a6e8dce1e014cd85b4ca6a88d88ed03",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "805306368",
+        "networks": {
+          "cache": null
+        },
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "user": "999:999",
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/redis",
+            "target": "/data",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/redis",
+            "target": "/etc/autosoft/redis",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/redis",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          }
+        ]
+      },
+      "registry": {
+        "command": null,
+        "entrypoint": null,
+        "environment": {
+          "REGISTRY_AUTH": "htpasswd",
+          "REGISTRY_AUTH_HTPASSWD_PATH": "/run/secrets/htpasswd",
+          "REGISTRY_AUTH_HTPASSWD_REALM": "Autosoft",
+          "REGISTRY_HTTP_ADDR": "0.0.0.0:5000",
+          "REGISTRY_HTTP_TLS_CERTIFICATE": "/etc/autosoft/tls/registry.crt",
+          "REGISTRY_HTTP_TLS_KEY": "/etc/autosoft/tls/registry.key",
+          "REGISTRY_STORAGE_DELETE_ENABLED": "false"
+        },
+        "image": "registry.example.invalid/infra/registry@sha256:872491a30d60d598962de6e7b834ab76b2aa65fbab102c6ebaaae6acdc238822",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "536870912",
+        "networks": {
+          "artifact": null,
+          "ingress": null
+        },
+        "ports": [
+          {
+            "host_ip": "127.0.0.1",
+            "mode": "ingress",
+            "protocol": "tcp",
+            "published": "5000",
+            "target": 5000
+          }
+        ],
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "source": "/fixture/data/registry",
+            "target": "/var/lib/registry",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/registry",
+            "target": "/etc/autosoft/tls",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "Z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/registry",
+            "target": "/run/secrets",
+            "type": "bind"
+          }
+        ]
+      },
+      "worker": {
+        "cap_drop": [
+          "ALL"
+        ],
+        "command": [
+          "node",
+          "apps/control/src/worker-main.js"
+        ],
+        "depends_on": {
+          "mysql": {
+            "condition": "service_healthy",
+            "required": true
+          },
+          "rabbitmq": {
+            "condition": "service_healthy",
+            "required": true
+          }
+        },
+        "entrypoint": null,
+        "environment": {
+          "ADMIN_ORIGIN": "https://admin.example.invalid",
+          "ANTHROPIC_API_KEY_FILE": "/run/secrets/anthropic-key",
+          "APPS_BASE_URL": "https://apps.example.invalid",
+          "AUTH_MODE": "oidc",
+          "BROKER_APPROVAL_KEY_FILE": "/run/secrets/publication-proof-key",
+          "BROKER_TOKEN_FILE": "/run/secrets/broker-token",
+          "BROKER_URL": "https://broker:8090",
+          "DATA_DIR": "/data/platform",
+          "JOB_BUDGET_USD": "1",
+          "MODEL_CATALOG_FILE": "/etc/autosoft/models.json",
+          "MODEL_CATALOG_PATH": "/etc/autosoft/models.json",
+          "MONTHLY_BUDGET_USD": "30",
+          "MYSQL_CA_FILE": "/etc/autosoft/ca.crt",
+          "MYSQL_DATABASE": "platform",
+          "MYSQL_HOST": "mysql",
+          "MYSQL_PASSWORD_FILE": "/run/secrets/mysql-platform",
+          "MYSQL_PORT": "3306",
+          "MYSQL_TLS": "true",
+          "MYSQL_USER": "platform",
+          "NODE_ENV": "production",
+          "NODE_EXTRA_CA_CERTS": "/etc/autosoft/ca.crt",
+          "OIDC_CLIENT_ID": "autosoft-admin",
+          "OIDC_CLIENT_SECRET_FILE": "/run/secrets/oidc-client",
+          "OIDC_ISSUER": "https://auth.example.invalid/realms/platform",
+          "OPENAI_API_KEY_FILE": "/run/secrets/openai-key",
+          "OTEL_EXPORTER_OTLP_CERTIFICATE": "/etc/autosoft/ca.crt",
+          "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otel:4318",
+          "OWNER_SUBJECT": "00000000-0000-4000-8000-000000000001",
+          "PACKAGER_URL": "https://packager:8091",
+          "PORT": "3000",
+          "PUBLIC_ORIGIN": "https://admin.example.invalid",
+          "RABBITMQ_CA_FILE": "/etc/autosoft/ca.crt",
+          "RABBITMQ_URL_FILE": "/run/secrets/rabbitmq-url",
+          "REDIS_CA_FILE": "/etc/autosoft/ca.crt",
+          "REDIS_URL_FILE": "/run/secrets/redis-url",
+          "SECRETS_KEY_FILE": "/run/secrets/secret-key",
+          "SECRET_KEY_FILE": "/run/secrets/secret-key",
+          "WORKSPACE_DIR": "/data/workspaces"
+        },
+        "healthcheck": {
+          "interval": "10s",
+          "retries": 3,
+          "start_period": "1m0s",
+          "test": [
+            "CMD",
+            "node",
+            "-e",
+            "fetch('http://127.0.0.1:3001/readyz',{signal:AbortSignal.timeout(2000),redirect:'error'}).then(r=>process.exit(r.status===200?0:1),()=>process.exit(1))"
+          ],
+          "timeout": "3s"
+        },
+        "image": "registry.example.invalid/infra/platform@sha256:d294fcce0cc88587843099d85dd805aeef1b09a63b0db1dd3e4dc62a343c1db5",
+        "labels": {
+          "io.autosoft.managed": "true"
+        },
+        "logging": {
+          "driver": "journald",
+          "options": {
+            "tag": "autosoft/{{.Name}}"
+          }
+        },
+        "mem_limit": "2147483648",
+        "networks": {
+          "cache": null,
+          "database": null,
+          "identity": null,
+          "observability": null,
+          "outbound": null,
+          "queue": null,
+          "runtime": null
+        },
+        "read_only": true,
+        "restart": "unless-stopped",
+        "security_opt": [
+          "no-new-privileges:true"
+        ],
+        "stop_grace_period": "1m0s",
+        "tmpfs": [
+          "/tmp:size=128m,mode=1777"
+        ],
+        "volumes": [
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "source": "/fixture/data/platform",
+            "target": "/data/platform",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "source": "/fixture/data/workspaces",
+            "target": "/data/workspaces",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/config/models.json",
+            "target": "/etc/autosoft/models.json",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/tls/ca.crt",
+            "target": "/etc/autosoft/ca.crt",
+            "type": "bind"
+          },
+          {
+            "bind": {
+              "selinux": "z"
+            },
+            "read_only": true,
+            "source": "/fixture/data/secrets/platform",
+            "target": "/run/secrets",
+            "type": "bind"
+          }
+        ]
+      }
+    },
+    "x-platform-env": {
+      "ADMIN_ORIGIN": "https://admin.example.invalid",
+      "ANTHROPIC_API_KEY_FILE": "/run/secrets/anthropic-key",
+      "APPS_BASE_URL": "https://apps.example.invalid",
+      "AUTH_MODE": "oidc",
+      "BROKER_APPROVAL_KEY_FILE": "/run/secrets/publication-proof-key",
+      "BROKER_TOKEN_FILE": "/run/secrets/broker-token",
+      "BROKER_URL": "https://broker:8090",
+      "DATA_DIR": "/data/platform",
+      "JOB_BUDGET_USD": "1",
+      "MODEL_CATALOG_FILE": "/etc/autosoft/models.json",
+      "MODEL_CATALOG_PATH": "/etc/autosoft/models.json",
+      "MONTHLY_BUDGET_USD": "30",
+      "MYSQL_CA_FILE": "/etc/autosoft/ca.crt",
+      "MYSQL_DATABASE": "platform",
+      "MYSQL_HOST": "mysql",
+      "MYSQL_PASSWORD_FILE": "/run/secrets/mysql-platform",
+      "MYSQL_PORT": "3306",
+      "MYSQL_TLS": "true",
+      "MYSQL_USER": "platform",
+      "NODE_ENV": "production",
+      "NODE_EXTRA_CA_CERTS": "/etc/autosoft/ca.crt",
+      "OIDC_CLIENT_ID": "autosoft-admin",
+      "OIDC_CLIENT_SECRET_FILE": "/run/secrets/oidc-client",
+      "OIDC_ISSUER": "https://auth.example.invalid/realms/platform",
+      "OPENAI_API_KEY_FILE": "/run/secrets/openai-key",
+      "OTEL_EXPORTER_OTLP_CERTIFICATE": "/etc/autosoft/ca.crt",
+      "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otel:4318",
+      "OWNER_SUBJECT": "00000000-0000-4000-8000-000000000001",
+      "PACKAGER_URL": "https://packager:8091",
+      "PORT": "3000",
+      "PUBLIC_ORIGIN": "https://admin.example.invalid",
+      "RABBITMQ_CA_FILE": "/etc/autosoft/ca.crt",
+      "RABBITMQ_URL_FILE": "/run/secrets/rabbitmq-url",
+      "REDIS_CA_FILE": "/etc/autosoft/ca.crt",
+      "REDIS_URL_FILE": "/run/secrets/redis-url",
+      "SECRETS_KEY_FILE": "/run/secrets/secret-key",
+      "SECRET_KEY_FILE": "/run/secrets/secret-key",
+      "WORKSPACE_DIR": "/data/workspaces"
+    },
+    "x-platform-volumes": [
+      "/fixture/data/platform:/data/platform:z",
+      "/fixture/data/workspaces:/data/workspaces:z",
+      "/fixture/data/config/models.json:/etc/autosoft/models.json:ro,z",
+      "/fixture/data/tls/ca.crt:/etc/autosoft/ca.crt:ro,z",
+      "/fixture/data/secrets/platform:/run/secrets:ro,z"
+    ],
+    "x-service": {
+      "labels": {
+        "io.autosoft.managed": "true"
+      },
+      "logging": {
+        "driver": "journald",
+        "options": {
+          "tag": "autosoft/{{.Name}}"
+        }
+      },
+      "restart": "unless-stopped",
+      "security_opt": [
+        "no-new-privileges:true"
+      ]
+    }
+  },
+  "observedModelSha256": "07e01e575350f84ac61a3aeb35fbef59f53261f562831ad29f285986ba25ea2d",
+  "scope": "ACTUAL_COMPOSE_NORMALIZATION_WITH_SYNTHETIC_INPUTS_ONLY"
+}

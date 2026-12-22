@@ -8,7 +8,8 @@ from pathlib import Path
 # importlib callers. Do not add a directory to Python's import search path.
 _spec=importlib.util.spec_from_file_location('autosoft_quota_runtime',Path(__file__).resolve().with_name('quota_runtime.py'))
 _runtime=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(_runtime)
-authenticated,decode,mount_proof,output,protected_directory,create_storage,read_protected,require,validate_request=(getattr(_runtime,name) for name in ('authenticated','decode','mount_proof','output','protected_directory','provision','read_protected','require','validate_request'))
+authenticated,decode,output,protected_directory,create_storage,read_protected,require,validate_request=(getattr(_runtime,name) for name in ('authenticated','decode','output','protected_directory','provision','read_protected','require','validate_request'))
+mount_proof=_runtime.service_mount_proof
 
 LOCK=threading.Lock()
 
@@ -52,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 value=validate_request(value)
                 require(LOCK.acquire(timeout=5))
-                try:response=create_storage(DATA,value)
+                try:response=create_storage(DATA,value,mount=mount_proof)
                 finally:LOCK.release()
             data=json.dumps(response,allow_nan=False).encode()
             self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)

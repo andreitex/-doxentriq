@@ -6,11 +6,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 import uuid
 import urllib.parse
 
@@ -38,7 +40,7 @@ LUKS = '45fb163d-e8ec-452b-aec0-ffdc391be9fa'
 ARGS = ('/srv/autosoft', '/opt/autosoft', '/var/lib/autosoft-storage.luks', 128)
 SELECTED = {'create_storage_identity', 'record_storage_pending', 'storage_final',
             'verify_storage_final', 'commit_storage_final', 'finish_storage_receipt',
-            'initialize_storage', 'configure', 'origin', 'storage_record_bytes'}
+            'initialize_storage', 'configure', 'origin', 'storage_record_bytes', '_read_boot_table', '_boot_tables'}
 SOURCE = (ROOT / 'scripts/bootstrap.py').read_text()
 TREE = ast.parse(SOURCE)
 
@@ -87,7 +89,7 @@ class Fixture:
         self.files = Files(self)
         self.generated = 0; self.commands = []; self.prompts = []; self.secret_writes = []
         self.blocked = set()
-        self.ns = dict(_identity=I, Path=Path, os=os, uuid=uuid, json=json, re=re, urllib=urllib, base64=base64,
+        self.ns = dict(_identity=I, Path=Path, os=os, uuid=uuid, json=json, re=re, urllib=urllib, base64=base64, posixpath=posixpath,
                        _layout=SimpleNamespace(Q=SimpleNamespace(validate_fresh_network_pool=Q.validate_fresh_network_pool,
                            host_network_snapshot=lambda: {'schema': 1, 'interfaces': [{'name': 'eth0', 'addresses': ['10.23.23.0/24']}], 'routes': []})),
                        subprocess=SimpleNamespace(check_output=forbidden, run=forbidden),
@@ -118,6 +120,8 @@ class Fixture:
         return value
     def initialize(self):
         return self.ns['initialize_storage'](self.host, self.host, host_directory=self.host, files=self.files)
+    def apply_tables(self):
+        self.ns['_boot_tables'](ARGS[0], ARGS[2], self.host.parent, self.files, apply=True)
     def configure(self, data=None, root=ARGS[1]):
         return self.ns['configure'](data or Data(self.data), root, host_directory=self.host, files=self.files)
     def ask(self, label, default='', sensitive=False):
@@ -140,6 +144,206 @@ class Fixture:
         value.update(changes)
         self.files.write(self.data / 'config/installation.json', value)
         return value
+
+
+@unittest.skipUnless(sys.platform == 'linux', 'Linux file descriptors and extended attributes required')
+class EngineConfiguration(unittest.TestCase):
+    def setUp(self):
+        body = INSTALL_SOURCE.read_text().split("<<'DOXENTRIQ_CONTAINERD'\n", 1)[1].split('\nDOXENTRIQ_CONTAINERD\n', 1)[0]
+        self.module = dict(__name__='fixture')
+        exec(compile(body, '<engine-config>', 'exec'), self.module)
+        self.data = '/srv/example'
+        self.defaults = {'version': 4, 'imports': ['/etc/containerd/conf.d/*.toml']}
+
+    def test_explicit_import_free_config_preserves_only_the_supported_version(self):
+        for version in (3, 4):
+            raw = self.module['render'](self.data, dict(self.defaults, version=version))
+            parsed = self.module['tomllib'].loads(raw.decode())
+            self.assertEqual(parsed, dict(version=version, root=self.data+'/containerd', state='/run/containerd',
+                imports=[], grpc=dict(address='/run/containerd/containerd.sock')))
+        for version in (None, '4', 2, 5, True, 4.0):
+            with self.assertRaises(ValueError):
+                self.module['render'](self.data, dict(version=version))
+        for path in ('/srv', '/srv/../etc', '/var/lib', '/srv/x//y', '/srv/a"\nimports=[]'):
+            with self.assertRaises(ValueError):
+                self.module['render'](path, self.defaults)
+
+    def run_install(self, *, changed=None, conflict=None, link=False):
+        root = Path(os.environ.get('AUTOSOFT_TEST_ARTIFACT_ROOT', '/srv'))
+        if sys.platform != 'linux' or os.geteuid() != 0 or root.parts[:2] != ('/', 'srv'):
+            self.skipTest('Requires a protected Linux test root under /srv.')
+        with tempfile.TemporaryDirectory(dir=root) as fixture:
+            target, docker, marker, backup = paths = [Path(fixture)/name for name in
+                ('config.toml', 'daemon.json', 'configured', 'daemon.json~')]
+            if conflict is not None:
+                if link: paths[conflict].symlink_to('absent')
+                else: paths[conflict].write_bytes(b'retained')
+            def read(*args):
+                self.assertIsNone(conflict)
+                if args == ('config', 'default'):
+                    return self.defaults
+                self.assertEqual(args, ('--config', str(target), 'config', 'dump'))
+                document = self.module['tomllib'].loads(target.read_text())
+                self.assertEqual(document['imports'], [])
+                return dict(document, **self.defaults) | (changed or {})
+            def install():
+                self.module['install'](self.data, target, docker, marker, read=read)
+            if changed or conflict is not None:
+                with self.assertRaises(ValueError): install()
+                if conflict is not None:
+                    self.assertEqual(list(Path(fixture).iterdir()), [paths[conflict]])
+                    if link: self.assertEqual(os.readlink(paths[conflict]), 'absent')
+                    else: self.assertEqual(paths[conflict].read_bytes(), b'retained')
+                else:
+                    self.assertTrue(target.is_file())
+                    self.assertFalse(docker.exists() or marker.exists())
+                return
+            install()
+            self.assertEqual(json.loads(docker.read_bytes()), {'data-root': '/srv/example/docker',
+                'live-restore': False, 'log-driver': 'journald', 'log-opts': {'tag': 'autosoft/{{.Name}}'}})
+            self.assertTrue(all(path.stat().st_mode & 0o777 == 0o600 for path in paths[:3]))
+            before = [path.stat() for path in paths[:3]]
+            with self.assertRaises(ValueError): install()
+            self.assertEqual([path.stat() for path in paths[:3]], before)
+
+    def test_exclusive_engine_config_write_and_repeat(self):
+        self.run_install()
+
+    def test_existing_files_and_dangling_links_are_preserved(self):
+        for index in range(4):
+            for link in (False, True):
+                with self.subTest(index=index, link=link):
+                    self.run_install(conflict=index, link=link)
+
+    def test_effective_engine_settings_must_match_before_completion(self):
+        for change in (dict(version=3), dict(root='/var/lib'), dict(state='/tmp/state'),
+                       dict(grpc={}), dict(imports=['/other/*.toml'])):
+            with self.subTest(change=change):
+                self.run_install(changed=change)
+
+
+class SwapTable(unittest.TestCase):
+    def setUp(self):
+        body = INSTALL_SOURCE.read_text().split("<<'DOXENTRIQ_SWAP_TABLE'\n", 1)[1].split('\nDOXENTRIQ_SWAP_TABLE\n', 1)[0]
+        namespace = dict(__name__='fixture')
+        exec(compile(body, '<swap-table>', 'exec'), namespace)
+        self.f = Fixture()
+        self.table = self.f.base / 'fstab'
+        self.backup = self.f.host / 'fstab.before-swap-disable'
+        self.apply = lambda: namespace['disable_swap_entries'](self.table, self.backup)
+
+    def test_no_swap_preserves_boot_append_without_replacing_inode(self):
+        self.table.write_bytes(b'# swap is off\r\n# /dev/sdb none swap defaults 0 0')
+        self.f.apply_tables()
+        before = self.table.stat(), self.table.read_bytes()
+        self.apply()
+        self.assertEqual((self.table.stat(), self.table.read_bytes()), before)
+        self.assertFalse(self.backup.exists())
+
+    def test_only_active_swap_lines_change_and_backup_is_exact(self):
+        swap = b'UUID=other\tnone\tswap\tdefaults 0 0'
+        self.table.write_bytes(b'# original\r\n' + swap + b'\r\n/dev/vdb /home xfs defaults 0 0')
+        self.table.chmod(0o640)
+        self.f.apply_tables()
+        original = self.table.read_bytes()
+        self.apply()
+        self.assertEqual(self.backup.read_bytes(), original)
+        self.assertEqual(self.backup.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.table.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(self.table.read_bytes(), original.replace(swap, b'# Autosoft disabled unencrypted swap: ' + swap))
+        after = self.table.stat()
+        self.apply()
+        self.assertEqual(self.table.stat(), after)
+
+    def test_interruption_before_atomic_replace_preserves_both_files(self):
+        self.table.write_bytes(b'/swapfile none swap defaults 0 0')
+        self.f.apply_tables()
+        original = self.table.read_bytes()
+        with mock.patch.object(os, 'replace', side_effect=OSError('simulated interruption')):
+            with self.assertRaises(OSError):
+                self.apply()
+        self.assertEqual(self.table.read_bytes(), original)
+        self.assertEqual(self.backup.read_bytes(), original)
+        with self.assertRaises(FileExistsError):
+            self.apply()
+
+    def test_hardlinked_table_does_not_create_backup_or_change_alias(self):
+        original = b'/swapfile none swap defaults 0 0\n'
+        self.table.write_bytes(original)
+        alias = self.f.base / 'alias'
+        os.link(self.table, alias)
+        with self.assertRaises(ValueError):
+            self.apply()
+        self.assertEqual(alias.read_bytes(), original)
+        self.assertFalse(self.backup.exists())
+
+
+class BootTables(unittest.TestCase):
+    crypt = b'autosoft-data /var/lib/autosoft-storage.luks /etc/autosoft/storage.key luks,nofail,headless=yes,tries=1'
+    mount = b'/dev/mapper/autosoft-data /srv/autosoft xfs defaults,prjquota,nosuid,nodev,nofail,x-systemd.device-timeout=60s 0 0'
+
+    def test_append_missing_lf_preserves_original_then_idempotently_rechecks(self):
+        f = Fixture()
+        crypt, mount = f.base / 'crypttab', f.base / 'fstab'
+        crypt.write_bytes(b'# preexisting comment')
+        mount.write_bytes(b'# unrelated\r\nUUID=other /home xfs defaults 0 0')
+        before = (crypt.read_bytes(), mount.read_bytes())
+        f.create()
+        self.assertEqual((crypt.read_bytes(), mount.read_bytes()), before)
+        f.apply_tables()
+        expected = (before[0]+b'\n'+self.crypt+b'\n', before[1]+b'\n'+self.mount+b'\n')
+        self.assertEqual((crypt.read_bytes(), mount.read_bytes()), expected)
+        f.apply_tables()
+        self.assertEqual((crypt.read_bytes(), mount.read_bytes()), expected)
+
+    def test_new_and_existing_tables_do_not_rewrite_exact_record(self):
+        f = Fixture()
+        (f.base/'fstab').write_bytes(self.mount)
+        f.apply_tables()
+        self.assertEqual((f.base/'crypttab').read_bytes(), self.crypt+b'\n')
+        self.assertEqual((f.base/'fstab').read_bytes(), self.mount)
+
+    def test_both_tables_checked_before_intent_or_first_append(self):
+        for name, row in (('crypttab', self.crypt.replace(b'storage.key', b'other.key')),
+                          ('crypttab', self.crypt.replace(b',nofail,headless=yes,tries=1', b'')),
+                          ('crypttab', self.crypt.replace(b',headless=yes', b'')),
+                          ('crypttab', self.crypt.replace(b',nofail', b'')),
+                          ('fstab', self.mount.replace(b',nofail,x-systemd.device-timeout=60s', b'')),
+                          ('fstab', self.mount.replace(b',nofail', b'')),
+                          ('crypttab', self.crypt.replace(b'autosoft-data ', b'other ')),
+                          ('fstab', self.mount.replace(b'nodev', b'dev')),
+                          ('fstab', self.mount+b'\n'+self.mount),
+                          ('fstab', b'UUID=other /srv/autosoft/ xfs defaults 0 0'),
+                          ('fstab', b'UUID=other //srv/autosoft xfs defaults 0 0'),
+                          ('fstab', b'# hidden\vUUID=other /srv/autosoft xfs defaults 0 0'),
+                          ('fstab', br'UUID=other /srv/\141utosoft xfs defaults 0 0'),
+                          ('fstab', b'#\x00hidden'), ('fstab', b'#' * 131072)):
+            with self.subTest(name=name, size=len(row)):
+                f = Fixture()
+                (f.base/name).write_bytes(row)
+                with self.assertRaises(ValueError): f.create()
+                with self.assertRaises(ValueError): f.apply_tables()
+                self.assertEqual(f.generated, 0)
+                self.assertEqual((f.base/name).read_bytes(), row)
+                self.assertFalse((f.base/('crypttab' if name == 'fstab' else 'fstab')).exists())
+
+    def test_hardlinked_or_untrusted_table_refuses_before_write(self):
+        for hardlink in (False, True):
+            f = Fixture()
+            mount = f.base / 'fstab'
+            mount.write_bytes(b'# original')
+            if hardlink: os.link(mount, f.base/'second')
+            else: f.files.untrusted.add(mount)
+            with self.assertRaises(ValueError): f.apply_tables()
+            self.assertEqual(mount.read_bytes(), b'# original')
+            self.assertFalse((f.base/'crypttab').exists())
+
+    def test_lost_boot_entry_during_sync_denies_completion(self):
+        f = Fixture()
+        f.files.sync_directory = lambda directory: (directory/'crypttab').write_bytes(b'# replaced\n')
+        with self.assertRaises(ValueError): f.apply_tables()
+        self.assertEqual((f.base/'crypttab').read_bytes(), b'# replaced\n')
+        self.assertEqual((f.base/'fstab').read_bytes(), self.mount+b'\n')
 
 
 class WiringTests(unittest.TestCase):

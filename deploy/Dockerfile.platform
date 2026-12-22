@@ -119,6 +119,18 @@ RUN npm ci --ignore-scripts --no-audit --fund=false && npm run check && npm --pr
 # skipped: production dependencies cannot be copied until this stage completes.
 RUN python3 -I -B tests/test_company_source_owned_execute.py
 
+# Emit only the API and core runtime after verifying the original workspace.
+RUN --network=none node node_modules/typescript/bin/tsc -p apps/control/tsconfig.runtime.json
+RUN --network=none node --input-type=module -e '\
+    import { readFileSync, writeFileSync } from "node:fs"; \
+    const read = path => JSON.parse(readFileSync(path, "utf8")); \
+    const save = (path, data) => writeFileSync("dist/runtime/" + path, JSON.stringify(data), { flag: "wx" }); \
+    const { scripts, devDependencies, ...platform } = read("package.json"); \
+    const core = read("packages/core/package.json"); \
+    if (core.exports !== "./src/index.ts") throw new Error("Unreviewed core export"); \
+    save("package.json", platform); \
+    save("packages/core/package.json", { ...core, exports: "./src/index.js" });'
+
 FROM ${NODE_PRODUCTION_DEPENDENCY_IMAGE} AS production-dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -128,24 +140,22 @@ COPY packages/core/package.json ./packages/core/package.json
 COPY --from=build /app/platform-public-advisories.json /app/platform-public-advisories.json
 COPY --from=build /app/dms-public-advisories.json /app/dms-public-advisories.json
 ENV NPM_CONFIG_AUDIT=false NPM_CONFIG_FUND=false
-# tsx and its optional native esbuild dependency are required by the API/worker.
 RUN npm ci --omit=dev --ignore-scripts --no-audit --fund=false
 
 FROM ${NODE_RUNTIME_IMAGE} AS runtime-validation
 ENV NODE_ENV=production PORT=3000
 WORKDIR /app
 COPY --from=production-dependencies --chown=10001:10001 /app/node_modules ./node_modules
-COPY --from=build --chown=10001:10001 /app/package.json /app/package-lock.json /app/tsconfig.json ./
-COPY --from=build --chown=10001:10001 /app/packages/core/package.json ./packages/core/package.json
-COPY --from=build --chown=10001:10001 /app/packages/core/src ./packages/core/src
-COPY --from=build --chown=10001:10001 /app/apps/control/src ./apps/control/src
+COPY --from=build --chown=10001:10001 /app/dist/runtime/ ./
 COPY --from=build --chown=10001:10001 /app/apps/admin/dist ./apps/admin/dist
 COPY --from=build --chown=10001:10001 /app/models ./models
 COPY --from=build --chown=10001:10001 /app/templates/generation-guide.md ./templates/generation-guide.md
 USER 10001:10001
 RUN --network=none --mount=type=bind,source=scripts/test-platform-runtime.mjs,target=/tmp/test-platform-runtime.mjs,ro \
-    LOG_LEVEL=silent node --import tsx /tmp/test-platform-runtime.mjs
+    ["node", "/tmp/test-platform-runtime.mjs"]
 
 FROM runtime-validation AS final
+# A minimal base may already launch Node. Both service commands supply node.
+ENTRYPOINT []
 EXPOSE 3000
-CMD ["node", "--import", "tsx", "apps/control/src/main.ts"]
+CMD ["node", "apps/control/src/main.js"]

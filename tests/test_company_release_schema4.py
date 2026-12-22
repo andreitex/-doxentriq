@@ -41,7 +41,7 @@ class Fixture(T.DeploymentFixture):
             path = self.sources/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
         (self.bundle/'platform-sources.json').write_bytes(self.captured.manifest_bytes)
         (self.bundle/'platform-sources.tar.gz').write_bytes(self.captured.archive_bytes)
-        # Rebuild54 manifests from exactly the bytes in the full artifact.
+        # Rebuild both manifests from exactly the bytes in the full artifact.
         (self.bundle/'company-sources.json').write_bytes(self.V.canonical(self.manifest()))
         (self.bundle/'company-deployment.json').write_bytes(self.V.canonical(self.deployment()))
         self.refresh_release()

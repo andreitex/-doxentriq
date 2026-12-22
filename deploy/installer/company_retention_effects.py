@@ -199,7 +199,7 @@ def verify_retained_effects(stage,*,expected_plan,expected_outcome_sha256,held,
         and storage.files.backend is backend and storage.fresh is True)
     modules = [(module,namespace(module)) for module in (V,B,P,M,C)]
     classes = [(kind,dict(vars(kind))) for kind in (B.SeedStorage,P.HeldParent)]
-    def bound():
+    def bound(*,force_host=True):
         for module,old in modules:
             current = namespace(module)
             require(set(current)==set(old) and all(current[k] is old[k] for k in current))
@@ -207,7 +207,7 @@ def verify_retained_effects(stage,*,expected_plan,expected_outcome_sha256,held,
             current = dict(vars(kind))
             require(set(current)==set(old) and all(current[k] is old[k] for k in current))
         require(V.require_platform_source(held) is held)
-        storage.check(); parent.check()
+        storage.check(force_host=force_host); parent.check()
         require(storage.active and storage.fresh is True and storage.files.backend is backend
             and parent.arguments.request==installation_request_sha256 and parent.arguments.stage==stage)
     bound()
@@ -257,17 +257,23 @@ def verify_retained_effects(stage,*,expected_plan,expected_outcome_sha256,held,
         ancestors.update(str(p) for p in PurePosixPath(path).parents)
     require(len(ancestors|set(directories))+len(files)<=MAX_HANDLES
         and sum(len(raw) for raw in files.values())<=MAX_TOTAL)
-    reader = _Reader(backend_module,backend,clock,bound)
+    # Each reader tick still checks all authorities and held storage. Sample
+    # host commands within read phases, including every bounded chunk, using
+    # the same interval and hard limits as the writer.
+    reader = _Reader(backend_module,backend,clock,lambda:bound(force_host=False))
     dispose = reader.dispose
     try:
+        bound()
         for path in sorted(ancestors|set(directories),key=lambda p:(p.count('/'),p)):
             reader.hold(path,True,directories[path][0] if path in directories else None)
         device = storage.files.records[storage.data]['before']['st_dev']
         require(all(row['metadata']['st_dev']==device for path,row in reader.rows.items()
             if path==storage.data or path.startswith(storage.data+'/')))
+        bound()
         for path,raw in sorted(files.items()):
             reader.hold(path,False,0o400,raw)
             require(reader.rows[path]['metadata']['st_dev']==device)
+        bound()
         for path,(_,names) in sorted(directories.items()): reader.inventory(path,names)
         reader.check(); bound()
     finally:

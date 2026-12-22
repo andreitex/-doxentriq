@@ -1,8 +1,14 @@
 """Company runtime placement only; never initialize admission or quota state."""
+import hashlib
 import importlib.util
 import os
 from pathlib import Path
+import re
+import selectors
 import stat
+import subprocess
+import tarfile
+import time
 
 if '__company_captured_dependencies__' in globals():
     from types import MappingProxyType, ModuleType
@@ -293,3 +299,275 @@ def verify(data, *, files=None, build_mount=builds_proof):
         C.require(set(files.names(base, 3)) == {'intent.json', 'layout.json', 'confirmed.json'})
         C.require(set(files.names(runtime, len(BROKER_DIRECTORIES) + 1)) == set(BROKER_DIRECTORIES) | {'storage'})
     return {'scope': SCOPE, 'status': 'verified', 'changed': False, 'backupReady': False}
+
+
+# gVisor archive admission and fresh placement. The company worker performs
+# its own independent installed-file measurement after the preparation phase.
+RUNTIME_ARCHIVE_PRIMARY = ('runsc', 'containerd-shim-runsc-v1')
+RUNTIME_ARCHIVE_SIDECARS = ('gvisor-bin/checkpointgofer', 'gvisor-bin/gvisor-sentry-prewarmer',
+    'gvisor-bin/gvisor_sentry', 'gvisor-bin/runsc-fd-parking', 'gvisor-bin/runsc-metric-server')
+RUNTIME_ARCHIVE_CURRENT = RUNTIME_ARCHIVE_SIDECARS + ('gvisor-bin/gvisor-proc-umounter',)
+RUNTIME_ARCHIVE_NETGOFER = RUNTIME_ARCHIVE_CURRENT + ('gvisor-bin/runsc-netgofer',)
+RUNTIME_ARCHIVE_LAYOUTS = tuple(frozenset(RUNTIME_ARCHIVE_PRIMARY + sidecars)
+                              for sidecars in ((), RUNTIME_ARCHIVE_SIDECARS,
+                                               RUNTIME_ARCHIVE_CURRENT, RUNTIME_ARCHIVE_NETGOFER))
+RUNTIME_ARCHIVE_COMPRESSED_LIMIT = 128 * 1024**2
+RUNTIME_ARCHIVE_FILE_LIMIT = 256 * 1024**2
+RUNTIME_ARCHIVE_PAYLOAD_LIMIT = 512 * 1024**2
+RUNTIME_ARCHIVE_STREAM_LIMIT = RUNTIME_ARCHIVE_PAYLOAD_LIMIT + 128 * 1024
+RUNTIME_ARCHIVE_SECONDS = 60
+
+
+def _runtime_archive_stream(read, payloads=None):
+    """Check every raw tar header before extraction, including metadata headers.
+
+    TarFile's iterator hides PAX and GNU extension records. Read raw blocks so an
+    extension cannot rewrite a path, mode or size before the exact member check.
+    The caller supplies bounded, deadline-aware reads from the decompressor.
+    """
+    seen, files = set(), set()
+    total = consumed = 0
+
+    def chunk(size):
+        nonlocal consumed
+        raw = read(min(size, 65536, RUNTIME_ARCHIVE_STREAM_LIMIT - consumed + 1))
+        if not isinstance(raw, bytes) or len(raw) > size:
+            raise ValueError('Invalid runtime archive stream')
+        consumed += len(raw)
+        if consumed > RUNTIME_ARCHIVE_STREAM_LIMIT:
+            raise ValueError('Runtime archive expansion exceeds limit')
+        return raw
+
+    def exact(size):
+        raw = bytearray()
+        while len(raw) < size:
+            part = chunk(size - len(raw))
+            if not part:
+                raise ValueError('Truncated runtime archive')
+            raw.extend(part)
+        return bytes(raw)
+
+    while True:
+        header = exact(512)
+        if header == bytes(512):
+            if exact(512) != bytes(512):
+                raise ValueError('Invalid runtime archive terminator')
+            while True:
+                padding = chunk(65536)
+                if not padding:
+                    break
+                if any(padding):
+                    raise ValueError('Unexpected data after runtime archive')
+            if consumed % 512:
+                raise ValueError('Invalid runtime archive padding')
+            break
+        try:
+            member = tarfile.TarInfo.frombuf(header, 'utf-8', 'strict')
+        except (tarfile.HeaderError, UnicodeError) as error:
+            raise ValueError('Invalid runtime archive header') from error
+        name = member.name.removeprefix('./')
+        if (name in seen or len(seen) >= 10 or member.linkname or member.mode != 0o755
+                or member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE)):
+            raise ValueError('Unexpected runtime archive member')
+        seen.add(name)
+        if member.type == tarfile.DIRTYPE:
+            if name != 'gvisor-bin' or member.size != 0:
+                raise ValueError('Unexpected runtime archive directory')
+            continue
+        if (name not in RUNTIME_ARCHIVE_LAYOUTS[-1]
+                or not 0 < member.size <= RUNTIME_ARCHIVE_FILE_LIMIT
+                or total + member.size > RUNTIME_ARCHIVE_PAYLOAD_LIMIT):
+            raise ValueError('Unexpected runtime archive file or size')
+        files.add(name)
+        total += member.size
+        remaining = member.size
+        content = bytearray() if payloads is not None else None
+        while remaining:
+            block = exact(min(remaining, 65536))
+            remaining -= len(block)
+            if content is not None:
+                content.extend(block)
+        if content is not None:
+            payloads[name] = bytes(content)
+        if any(exact((-member.size) % 512)):
+            raise ValueError('Invalid runtime archive file padding')
+    expected_members = files | ({'gvisor-bin'} if files != set(RUNTIME_ARCHIVE_PRIMARY) else set())
+    if frozenset(files) not in RUNTIME_ARCHIVE_LAYOUTS or seen != expected_members:
+        raise ValueError('Incomplete or unsupported runtime archive layout')
+    return sorted(files)
+
+
+def _capture_runtime(archive, size, expected_sha512):
+    """Keep the exact authorized bytes through decoding, independent of the pathname."""
+    import fcntl
+    if not re.fullmatch('[a-fA-F0-9]{128}', expected_sha512):
+        raise ValueError('Invalid runtime archive checksum')
+    captured = os.memfd_create('runtime-input', os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+    try:
+        digest = hashlib.sha512()
+        remaining = size
+        while remaining:
+            chunk = os.read(archive, min(65536, remaining))
+            if not chunk or os.write(captured, chunk) != len(chunk):
+                raise ValueError('Incomplete runtime archive capture')
+            digest.update(chunk)
+            remaining -= len(chunk)
+        if os.read(archive, 1) or digest.hexdigest() != expected_sha512.lower():
+            raise ValueError('Runtime archive checksum mismatch')
+        seals = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
+        fcntl.fcntl(captured, fcntl.F_ADD_SEALS, seals)
+        if fcntl.fcntl(captured, fcntl.F_GET_SEALS) & seals != seals:
+            raise ValueError('Runtime archive capture is not sealed')
+        os.lseek(captured, 0, os.SEEK_SET)
+        return captured
+    except BaseException:
+        os.close(captured)
+        raise
+
+
+def validate_runtime_archive(path, *, expected_sha512=None):
+    """Inspect layout, or retain authenticated payloads in memory for fresh placement."""
+    deadline = time.monotonic() + RUNTIME_ARCHIVE_SECONDS
+    process = None
+    selector = None
+    captured = None
+    payloads = None
+    archive = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    try:
+        selector = selectors.DefaultSelector()
+        before = os.fstat(archive)
+        identity = lambda info: tuple(getattr(info, field) for field in
+            ('st_dev', 'st_ino', 'st_mode', 'st_nlink', 'st_size', 'st_mtime_ns', 'st_ctime_ns'))
+        if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+                or not 0 < before.st_size <= RUNTIME_ARCHIVE_COMPRESSED_LIMIT):
+            raise ValueError('Invalid runtime archive input')
+        if expected_sha512 is not None:
+            captured = _capture_runtime(archive, before.st_size, expected_sha512)
+            payloads = {}
+        process = subprocess.Popen(['/usr/bin/zstd', '-dc'], stdin=archive if captured is None else captured, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'LANG': 'C'},
+            cwd='/', close_fds=True)
+        selector.register(process.stdout, selectors.EVENT_READ)
+
+        def remaining():
+            value = deadline - time.monotonic()
+            if value <= 0:
+                raise TimeoutError('Runtime archive validation timed out')
+            return value
+
+        def read(size):
+            if not selector.select(remaining()):
+                raise TimeoutError('Runtime archive decompressor stalled')
+            return os.read(process.stdout.fileno(), size)
+
+        result = _runtime_archive_stream(read, payloads)
+        if process.wait(timeout=remaining()) != 0:
+            raise ValueError('Invalid zstd runtime archive')
+        if identity(before) != identity(os.fstat(archive)) or identity(before) != identity(os.lstat(path)):
+            raise ValueError('Runtime archive changed during verification')
+        return result if payloads is None else payloads
+    finally:
+        try:
+            if process is not None:
+                try:
+                    if process.poll() is None:
+                        process.kill()
+                    process.wait(timeout=5)
+                finally:
+                    if process.stdout is not None:
+                        process.stdout.close()
+        finally:
+            try:
+                if selector is not None:
+                    selector.close()
+            finally:
+                try:
+                    if captured is not None:
+                        os.close(captured)
+                finally:
+                    os.close(archive)
+
+
+def _runtime_directory(path):
+    if not path.is_absolute() or path.resolve(strict=True) != path:
+        raise ValueError('Unexpected runtime installation directory')
+    for parent in (path, *path.parents):
+        s = parent.lstat()
+        if not stat.S_ISDIR(s.st_mode) or s.st_uid or s.st_gid or s.st_mode & 0o022:
+            raise ValueError('Unprotected runtime installation directory')
+
+
+def _runtime_labels(paths):
+    if Path('/sys/fs/selinux/enforce').exists():
+        # The installed policy may give the shim a different context from runsc.
+        for program, args in (('/usr/sbin/restorecon', []), ('/usr/sbin/matchpathcon', ['-V'])):
+            subprocess.run([program, *args, *map(str, paths)], check=True, timeout=30,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+
+
+def _place_runtime_files(directory, payloads):
+    """A fresh install never replaces files. Leave interruptions for IT review."""
+    _runtime_directory(directory)
+    if frozenset(payloads) not in RUNTIME_ARCHIVE_LAYOUTS:
+        raise ValueError('Incomplete runtime input')
+    sidecars = directory / 'gvisor-bin'
+    if any(os.path.lexists(directory / name) for name in (*RUNTIME_ARCHIVE_PRIMARY, 'gvisor-bin')):
+        raise ValueError('Runtime files already exist. Preserve them for IT review.')
+    names = sorted(payloads)
+    paths = []
+    modern = len(names) > len(RUNTIME_ARCHIVE_PRIMARY)
+    if modern:
+        sidecars.mkdir(mode=0o755)
+        sidecars.chmod(0o755)
+        paths.append(sidecars)
+    identities = {}
+    for name in names:
+        path = directory / name
+        with path.open('xb') as f:
+            if f.write(payloads[name]) != len(payloads[name]):
+                raise ValueError('Incomplete runtime file')
+            f.flush()
+            os.fchmod(f.fileno(), 0o755)
+            os.fsync(f.fileno())
+            identities[name] = os.fstat(f.fileno())
+        paths.append(path)
+    _runtime_labels(paths)
+    _runtime_directory(directory)
+    if modern:
+        _runtime_directory(sidecars)
+        if (stat.S_IMODE(sidecars.stat().st_mode) != 0o755 or
+                {p.name for p in sidecars.iterdir()} != {Path(n).name for n in names if '/' in n}):
+            raise ValueError('Unexpected runtime companion directory')
+    elif os.path.lexists(sidecars):
+        raise ValueError('Unexpected runtime companions')
+
+    def identity(info):
+        # Reading the new executable can change atime.
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
+                info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+    for name in names:
+        path = directory / name
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+        with os.fdopen(fd, 'rb') as f:
+            before = os.fstat(fd)
+            if (not os.path.samestat(identities[name], before) or not stat.S_ISREG(before.st_mode)
+                    or before.st_uid != os.geteuid() or before.st_gid != os.getegid() or before.st_nlink != 1
+                    or stat.S_IMODE(before.st_mode) != 0o755 or before.st_size != len(payloads[name])
+                    or f.read(before.st_size + 1) != payloads[name]
+                    or identity(before) != identity(os.fstat(fd)) or identity(before) != identity(path.lstat())):
+                raise ValueError('Runtime file changed before registration')
+    for folder in ((sidecars, directory) if modern else (directory,)):
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    return names
+
+
+def install_runtime_archive(path, checksum):
+    if os.geteuid() != 0 or os.getegid() != 0:
+        raise ValueError('Runtime installation requires root')
+    files = validate_runtime_archive(path, expected_sha512=checksum)
+    return _place_runtime_files(Path('/usr/local/bin'), files)

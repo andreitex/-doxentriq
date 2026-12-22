@@ -2,12 +2,17 @@ ARG GO_IMAGE
 ARG DOCKER_CLI_IMAGE
 FROM ${GO_IMAGE} AS build
 ENV GOTOOLCHAIN=local
-RUN test "$(go env GOVERSION)" = "go1.27.3"
+RUN test "$(go env GOVERSION)" = "go1.27.5"
+# The Linux feed lock tests use the actual Python writer when run as root.
+RUN if [ "$(id -u)" = 0 ] && [ ! -x /usr/bin/python3 ]; then \
+      echo "The root Go builder needs /usr/bin/python3 for the feed lock tests." >&2; exit 1; \
+    fi
 WORKDIR /src
 COPY services/runtime/go.mod services/runtime/go.sum ./
-RUN go mod download
+RUN go mod download && go mod verify
 COPY services/runtime ./
-RUN go test ./... && go vet ./... && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /runtime .
+COPY templates/dms/package.json templates/dms/package-lock.json /templates/dms/
+RUN --network=none go test -mod=readonly ./... && go vet -mod=readonly ./... && CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /runtime .
 FROM ${DOCKER_CLI_IMAGE}
 ARG GIT_VERSION
 ARG ZLIB_VERSION

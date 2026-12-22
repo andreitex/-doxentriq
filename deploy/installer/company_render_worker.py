@@ -18,8 +18,39 @@ BOOTSTRAP='scripts/bootstrap.py'
 STARTUP='scripts/startup_binding.py'
 
 
-def action(Q,request_raw,worker_sha256):
-    return Q.sha(b'company-render-v1:'+Q.sha(request_raw).encode()+b':'+worker_sha256.encode())
+def action(Q,request_raw,worker_sha256,*,acme_inputs=None):
+    # Keep the existing self-signed action byte-for-byte compatible. ACME is a
+    # distinct initial-issuance effect; a renewal input cannot authorize it.
+    legacy=b'company-render-v1:'+Q.sha(request_raw).encode()+b':'+worker_sha256.encode()
+    if acme_inputs is None:return Q.sha(legacy)
+    Q.require(type(acme_inputs)is bytes and 0<len(acme_inputs)<=32768)
+    return Q.sha(b'company-render-acme-initial-v2:'+Q.sha(request_raw).encode()+b':'+worker_sha256.encode()+b':'+Q.sha(acme_inputs).encode())
+
+
+def action_for_request(modules,request,request_raw,worker_sha256):
+    Q,S=(modules[n]for n in('configuration','station'))
+    raw=S.read_protected(Path(request['dataDir'])/'config/installation.json',32768)
+    cfg=json.loads(raw);mode=cfg.get('certificate_mode')
+    Q.require(mode in('selfsigned','route53','gcloud','cpanel'))
+    if mode=='selfsigned':return action(Q,request_raw,worker_sha256)
+    modules['acme_authority'].configuration(cfg)
+    return action(Q,request_raw,worker_sha256,acme_inputs=raw)
+
+
+def require_native_acme_readiness(modules,request,*,acme_tool_inputs=None):
+    # This gate stays closed until the complete native adapter and exact image/
+    # bounded-storage profile have passed qualification. It runs before fresh
+    # render mutation, so an ACME configuration cannot be confirmed with its
+    # required public pair missing. A data contract or administrator flag is
+    # deliberately insufficient to bypass this unfinished acceptance boundary.
+    S=modules['station'];raw=S.read_protected(Path(request['dataDir'])/'config/installation.json',32768);cfg=json.loads(raw)
+    if cfg.get('certificate_mode')not in('selfsigned','route53','gcloud','cpanel'):
+        raise ValueError('The protected certificate configuration is not recognized')
+    if cfg.get('certificate_mode')!='selfsigned':
+        if acme_tool_inputs is not None:
+            modules['acme_tools'].validate(acme_tool_inputs,now=int(time.time()))
+        raise ValueError('This company release has no qualified guarded ACME issuance profile; ask IT for a qualified release or select self-signed certificates before installation')
+    return raw
 
 
 def confirmed(P,parent,stage,action,outcome):
@@ -144,11 +175,12 @@ def write_record(R,directory,name,raw):
             except BaseException:R.UNKNOWN.append(fd);raise
 
 
-def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_args):
+def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_args,*,acme_tool_inputs=None,host_tool_binding=None):
     Q,S,C,W,R,N,D=(modules[n] for n in ('configuration','station','cli','configuration_worker','records','render_io','render_commands'))
     Q.require(command in ('render-action','render-ready','render-configuration','verify-render'))
-    expected_action=action(Q,request_raw,worker_sha256)
+    expected_action=action_for_request(modules,request,request_raw,worker_sha256)
     if command=='render-action':Q.require(parent_args is None);print(expected_action);return
+    admitted_configuration=require_native_acme_readiness(modules,request,acme_tool_inputs=acme_tool_inputs)
     planning=command=='render-ready';execute=command=='render-configuration'
     Q.require((parent_args is None) is planning)
     operation='/opt/autosoft-company/evidence/'+request['operationId'];directory=operation+'/'+STAGE
@@ -172,7 +204,9 @@ def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_a
                     commands=B.SeedCommands(collaborators['runner_module'],collaborators['runner']);Q.quiet(commands.text)
                     inputs=modules['startup_worker'].inputs_for(modules,assembly,commands)
                     initial=assembly.call(STARTUP,'verify',Path(data),Path(root),**inputs)
-                    cfg=json.loads(S.read_protected(Path(data)/'config/installation.json',32768))
+                    cfg_raw=S.read_protected(Path(data)/'config/installation.json',32768)
+                    Q.require(cfg_raw==admitted_configuration)
+                    cfg=json.loads(cfg_raw)
                     Q.require(cfg['company_public_fingerprint']==held.metadata['signingKeyFingerprint'])
                     for name in ('approved-mirrors.json','images.lock.json','runtime-manifest.json'):
                         Q.require(S.read_protected(Path(data)/'config'/name,1024**2)==held.configs[name])
@@ -189,7 +223,8 @@ def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_a
                             V.require_platform_source(held);F.FullEntry.recheck(entry);check_invariants()
                         io=N.RenderIO(data,request['sourceRoot'],held.files,cfg,check_authority=authority,
                             process_factory=lambda value:D.NativeCommands(value,request['operationId']),
-                            readonly=not planning and not execute,expected=expected)
+                            readonly=not planning and not execute,expected=expected,
+                            acme_verifier=lambda current:modules['acme_render'].verify_public_pair(modules,current))
                         try:
                             if not planning:
                                 if execute:
@@ -197,8 +232,17 @@ def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_a
                                     W.write(R,directory,'intent.json',intended)
                                     assembly.call(BOOTSTRAP,'render',Path(data),Path(root),render_io=io,
                                         verify_layout=lambda _:inputs['layout'](Path(data),files=inputs['files']))
+                                    if cfg['certificate_mode']!='selfsigned':
+                                        with R.directory(directory)as(fd,check):os.mkdir('acme',0o700,dir_fd=fd);os.fsync(fd);check()
+                                        modules['acme_render'].issue(modules,io=io,held=held,request=request,proof=proof,
+                                            authority=authority,host_tool_binding=host_tool_binding,tool_inputs=acme_tool_inputs,
+                                            parent_action=expected_action,records_path=directory+'/acme')
                                     manifest=io.manifest()
                                 else:
+                                    if cfg['certificate_mode']!='selfsigned':
+                                        modules['acme_render'].verify(modules,io=io,held=held,request=request,proof=proof,
+                                            authority=authority,host_tool_binding=host_tool_binding,tool_inputs=acme_tool_inputs,
+                                            parent_action=expected_action,records_path=directory+'/acme')
                                     def source_verifier(_data,_cfg):
                                         Q.require(_cfg==cfg);authority()
                                     modules['render_verify'].verify(B,io,source_verifier=source_verifier)

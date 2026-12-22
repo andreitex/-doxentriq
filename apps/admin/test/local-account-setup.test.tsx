@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { AppAccessSnapshot } from '../../../packages/core/src/access';
-import { FirstLocalAccountSetup, firstLocalAdministratorDraft, localInvitationBlockedReason } from '../src/views/local-account-setup';
+import type { AccessApproval, AppAccessSnapshot, AppInvitation } from '../../../packages/core/src/access';
+import { FirstLocalAccountSetup, firstLocalAdministratorDraft, issuedInvitationLink, localInvitationBlockedReason, reviewedInvitation } from '../src/views/local-account-setup';
 
 const roleId = '33333333-3333-4333-8333-333333333333';
 const snapshot: AppAccessSnapshot = {
@@ -11,6 +11,31 @@ const snapshot: AppAccessSnapshot = {
   permissions: ['dms.read', 'dms.search', 'dms.write', 'dms.admin'],
   policy: { schemaVersion: 1, appId: '11111111-1111-4111-8111-111111111111', invitationsEnabled: false, requireTotp: true, roles: [], groupMappings: [] }
 };
+
+test('the private link belongs to the reviewed app, recipient and roles, even when issuing consecutive invitations', () => {
+  const approval: AccessApproval = {
+    id: 'review', appId: snapshot.appId, action: 'invitation', artifactHash: 'a'.repeat(64), basePolicyHash: snapshot.policyHash,
+    impact: [], expiresAt: new Date(Date.now() + 1800000).toISOString(), approvedBy: null, approvedAt: null, consumedAt: null
+  };
+  const invitation: AppInvitation = {
+    id: 'invite', approvalId: approval.id, appId: snapshot.appId, email: 'reader@example.test', roleIds: [roleId],
+    policyHash: snapshot.policyHash, createdBy: 'owner', createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 3600000).toISOString()
+  };
+  const review = (item?: AppInvitation) => reviewedInvitation(approval, item, ' Reader@example.test ', [roleId], snapshot.policyHash);
+  const reviewed = review(invitation), issued = { ...invitation, status: 'pending' }, link = 'https://apps.example.test/invite#' + 'x'.repeat(43);
+  assert.deepEqual(issuedInvitationLink(reviewed, issued, link), { recipient: invitation.email, href: link });
+  assert.throws(() => review(), /does not match/);
+  for (const change of [{ email: 'admin@example.test' }, { roleIds: ['admin'] }, { appId: 'other' }, { approvalId: 'earlier' }, { policyHash: 'old' }, { expiresAt: 'invalid' }]) {
+    assert.throws(() => review({ ...invitation, ...change }), /does not match/);
+    assert.throws(() => issuedInvitationLink(reviewed, { ...issued, ...change }, link), /could not be verified/);
+  }
+  for (const change of [{ id: 'earlier' }, { status: 'revoked' }]) {
+    assert.throws(() => issuedInvitationLink(reviewed, { ...issued, ...change }, link), /could not be verified/);
+  }
+  for (const malformed of [link.replace('https:', 'http:'), link.replace('/invite', '/other'), 'invalid', link.slice(0, -1)]) {
+    assert.throws(() => issuedInvitationLink(reviewed, issued, malformed), /could not be verified/);
+  }
+});
 
 test('first-admin draft copies only verified app permissions without modifying the approved policy', () => {
   const before = structuredClone(snapshot), draft = firstLocalAdministratorDraft(snapshot, [], roleId);

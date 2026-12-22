@@ -111,7 +111,7 @@ class MaterializationControls(unittest.TestCase):
         self.maps=[{name:('inert '+name+'\n').encode() for name in names} for names in (M.SOURCES,M.TEMPLATES,M.CONFIGS)]
         self.provenance={'release.json':b'{"fixture":"signed-record-shape"}\n','release.sig':b's'*64,
             'company-signing-public-key.pem':b'fixture PEM: not cryptographic authority\n'}
-        self.meta=dict(status='SCHEMA3_SOURCE_DEPLOYMENT_AND_IMAGE_BYTES_AUTHENTICATED',sourceFileCount=44,
+        self.meta=dict(status='SCHEMA3_SOURCE_DEPLOYMENT_AND_IMAGE_BYTES_AUTHENTICATED',sourceFileCount=46,
             deploymentFileCount=10,signatureVerified=True,sourceAuthenticated=True,deploymentAuthenticated=True,
             productionAuthorized=False,nativeAuthorized=False,installerActivated=False,trustContinuesAfterReturn=False,
             releaseSha256=hashlib.sha256(self.provenance['release.json']).hexdigest())
@@ -133,12 +133,15 @@ class MaterializationControls(unittest.TestCase):
     def test_exact_catalogs_and_retained_bytes_never_execute(self):
         self.assertEqual(M.SOURCES,V.COMPANY_SOURCES);self.assertEqual(M.TEMPLATES,V.COMPANY_DEPLOYMENT)
         self.assertEqual(M.CONFIGS,V.SIGNED_DEPLOYMENT_FILES);self.maps[0]['scripts/install.sh']=b'raise RuntimeError("must not execute")\n'
+        for helper in ('scripts/installation-status.py', 'scripts/boot_binding_refresh.py'):
+            self.assertIn(helper, M.SOURCES)
+            self.maps[0][helper]=(ROOT/helper).read_bytes()
         self.held=self.make_held()
         with self.context() as tree:
             root=tree.root;proofs=tree.files
             expected={**self.maps[0],**self.maps[1],**{'company-release/'+k:v for k,v in {**self.maps[2],**self.provenance}.items()}}
-            self.assertEqual(set(proofs),set(expected));self.assertEqual(len(proofs),62)
-            self.assertEqual(len(list(root.rglob('*'))),66)
+            self.assertEqual(set(proofs),set(expected));self.assertEqual(len(proofs),64)
+            self.assertEqual(len(list(root.rglob('*'))),68)
             for name,raw in expected.items():self.assertEqual((root/name).read_bytes(),raw)
             self.assertEqual(tree.release_sha256,self.meta['releaseSha256']);tree.recheck()
             self.assertTrue(all(self.files.modes[p]==0o500 for p in tree._dirs))
@@ -169,7 +172,7 @@ class MaterializationControls(unittest.TestCase):
         for key,value in [('productionAuthorized',True),('signatureVerified',1),('sourceFileCount',True),('deploymentFileCount',True)]:
             with self.subTest(key=key):
                 self.meta[key]=value;self.held=self.make_held();self.deny();self.assertEqual(self.files.effects,[])
-                self.meta[key]=44 if key=='sourceFileCount' else 10 if key=='deploymentFileCount' else key=='signatureVerified'
+                self.meta[key]=46 if key=='sourceFileCount' else 10 if key=='deploymentFileCount' else key=='signatureVerified'
     def test_closed_maps_missing_extra_and_nonbytes(self):
         for kind in ('missing','extra','mutable','nonbytes'):
             with self.subTest(kind=kind):
@@ -235,7 +238,7 @@ class MaterializationControls(unittest.TestCase):
         self.files.hooks['write']=lambda fd,raw:os.write(fd,raw[:3])
         with self.context() as tree:
             self.assertEqual((tree.root/M.SOURCES[0]).read_bytes(),self.maps[0][M.SOURCES[0]])
-        self.assertGreater(self.files.counters['write'],62)
+        self.assertGreater(self.files.counters['write'],64)
     def test_zero_boolean_or_excess_write_retains_partial(self):
         for returned in (0,True,999999):
             with self.subTest(returned=returned):

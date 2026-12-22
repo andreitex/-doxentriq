@@ -1,5 +1,6 @@
 """Actual filesystem fixtures for advisory-only installation diagnostics."""
 import importlib.util
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -13,6 +14,19 @@ spec.loader.exec_module(M)
 
 
 class StatusTests(unittest.TestCase):
+    def test_operator_report_distinguishes_unconfirmed_work_from_success(self):
+        self.stage()
+        observed = M.inspect(self.root)
+        with patch.object(M.sys, 'platform', 'linux'), patch.object(M, 'inspect', return_value=observed):
+            with patch('sys.stdout', new_callable=io.StringIO) as text:
+                self.assertEqual(M.main([]), 0)
+                self.assertIn('Doxentriq installation status', text.getvalue())
+                self.assertIn('outcome unknown', text.getvalue())
+                self.assertIn('Do not rerun fresh setup', text.getvalue())
+            with patch('sys.stdout', new_callable=io.StringIO) as text:
+                self.assertEqual(M.main(['--json']), 0)
+                self.assertEqual(json.loads(text.getvalue()), observed)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -42,6 +56,12 @@ class StatusTests(unittest.TestCase):
     def complete(self):
         self.stage(True)
         self.write(self.base + '/complete', f'install-complete-v1\nsession={self.session}\nrequest={self.request}\nmanifest={self.action}\nfinal={self.outcome}\nindependently_confirmed=true\n')
+
+    def completion_markers(self):
+        for name in ('installation.intent.json', 'installation.json', 'installation.storage-receipt.json'):
+            self.write('etc/autosoft/' + name, '{}')
+        self.write('etc/autosoft/storage.key', 'x' * 64)
+        self.write('etc/autosoft/installation.complete')
 
     def test_fresh_checkout_reports_missing_bootstrap_without_writes(self):
         before = list(self.root.iterdir())
@@ -84,13 +104,46 @@ class StatusTests(unittest.TestCase):
 
     def test_recorded_completion_still_requires_current_startup_checks(self):
         self.complete()
-        self.write('etc/autosoft/installation.json', '{}')
-        self.write('etc/autosoft/installation.complete')
-        result = M.inspect(self.root)
+        self.completion_markers()
+        original = M.Files.read
+        def admission_only(files, name):
+            self.assertTrue(name.startswith('etc/autosoft-install-admission/'))
+            return original(files, name)
+        with patch.object(M.Files, 'read', admission_only):
+            result = M.inspect(self.root)
         self.assertEqual(result['state'], 'completion_recorded')
         self.assertFalse(result['installationVerified'])
+        self.assertFalse(result['mayResume'])
         self.assertIn('autosoft check', ' '.join(result['actions']))
+        self.assertIn('Docker is running', ' '.join(result['actions']))
+        self.assertIn('recover-mount', ' '.join(result['actions']))
         self.write('etc/autosoft/installation.pending.json', '{}')
+        self.assertEqual(M.inspect(self.root)['state'], 'inspection_unavailable')
+
+    def test_completion_requires_at_least_one_completed_session(self):
+        self.completion_markers()
+        self.assertEqual(M.inspect(self.root)['state'], 'inspection_unavailable')
+        self.write('etc/autosoft-install-admission/binding')
+        self.write('etc/autosoft-install-admission/install.lock')
+        (self.root / 'etc/autosoft-install-admission/sessions').mkdir()
+        self.assertEqual(M.inspect(self.root)['state'], 'inspection_unavailable')
+        self.stage(True)
+        self.assertEqual(M.inspect(self.root)['state'], 'inspection_unavailable')
+
+    def test_completion_marker_cannot_replace_missing_or_empty_storage_evidence(self):
+        self.complete()
+        for name in ('installation.intent.json', 'installation.json', 'installation.storage-receipt.json', 'storage.key'):
+            with self.subTest(name=name):
+                self.completion_markers()
+                path = self.root / 'etc/autosoft' / name
+                path.unlink()
+                result = M.inspect(self.root)
+                self.assertEqual(result['state'], 'inspection_unavailable')
+                self.assertNotIn('recover-mount', ' '.join(result['actions']))
+                self.assertFalse(result['mayResume'])
+                path.touch()
+                self.assertEqual(M.inspect(self.root)['state'], 'inspection_unavailable')
+        self.write('etc/autosoft/storage.key', 'x' * 4097)
         self.assertEqual(M.inspect(self.root)['state'], 'inspection_unavailable')
 
     def test_conflicting_confirmation_is_unavailable(self):

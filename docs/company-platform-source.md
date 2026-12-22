@@ -2,8 +2,10 @@
 
 Schema4 adds complete platform source authentication as an explicit API. It does
 not enable full installation, initialize the runtime pair or seed the shared
-repository. The schema2/3 APIs, fixed 44 host sources, ten deployment templates
-and 62-file foundation output retain their existing contracts.
+repository. The current schema2 and schema3 APIs require the same 46 host scripts.
+Schema3 adds ten deployment templates, and its installed tree contains 64 files.
+The [schema4 foundation projection](installer-materialization.md) adds the
+platform manifest for a total of 65 files.
 
 The local acceptance record (private installation record; not distributed)
 retains 35 source-format controls, 32 schema4 controls and 71 unchanged

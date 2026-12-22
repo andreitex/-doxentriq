@@ -89,11 +89,11 @@ class DataTests(unittest.TestCase):
         f=fixture();p,_=bound(f);raw=responses(f)[('/usr/bin/rpm','-q')];self.assertEqual(len(E.package_rows(raw,p)),4)
         for bad in (raw.replace(b'0:',b'1:'),raw.replace(b'29.9.3',b'29.9.4'),raw+raw.splitlines(keepends=True)[0],b''.join(raw.splitlines(keepends=True)[:-1])):
             with self.assertRaises(ValueError):E.package_rows(bad,p)
-    def test_foundation_producer_embeds_catalog_and_ten_exact_modules(self):
+    def test_foundation_producer_embeds_catalog_and_closed_source_registry(self):
         f=fixture();rows=B.assemble(ROOT,'a'*64,reader=lambda p,maximum=131072:p.read_bytes(),host_catalogs={'engine':f.raw})
         self.assertLessEqual(len(rows['company_install.py']),524288);self.assertLessEqual(len(rows['company-install.sh']),32768)
         tree=ast.parse(rows['company_install.py']);assign={n.targets[0].id:ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ('HOST_CATALOGS','TRUSTED_CODE')}
-        self.assertEqual(assign['HOST_CATALOGS'],{'engine':encoded(f.raw)});self.assertEqual(len(assign['TRUSTED_CODE']),10);self.assertIn('company_engine_native.py',W.load_trusted(assign['TRUSTED_CODE']))
+        self.assertEqual(assign['HOST_CATALOGS'],{'engine':encoded(f.raw)});self.assertEqual(set(assign['TRUSTED_CODE']),set(B.TRUSTED));self.assertIn('company_engine_native.py',W.load_trusted(assign['TRUSTED_CODE']))
     def test_producer_rejects_mixed_or_wrong_independent_catalog(self):
         f=fixture()
         with self.assertRaises(ValueError):B.assemble(ROOT,'a'*64,reader=lambda p,maximum=131072:p.read_bytes(),host_catalogs={'engine':f.raw,**V.fixture().raw})

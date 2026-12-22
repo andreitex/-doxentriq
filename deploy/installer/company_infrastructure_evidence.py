@@ -73,7 +73,7 @@ def infrastructure_evidence(IO,P):
             except BaseException:self.failed=True;self.close(check=False);raise
 
     class InfrastructureEvidence:
-        def __init__(self,data,records_path,render_manifest,executed_raw,executed_sha256,*,tool_binding,check_authority,clock=time.monotonic):
+        def __init__(self,data,records_path,render_manifest,executed_raw,executed_sha256,*,tool_binding,check_authority,clock=time.monotonic,records_only=False):
             require(os.name=='posix' and os.geteuid()==0 and callable(check_authority))
             require(sha(executed_raw)==digest(executed_sha256))
             self.execution=decode(executed_raw,32768);self.execution_sha256=executed_sha256
@@ -113,8 +113,14 @@ def infrastructure_evidence(IO,P):
                     self.files[name]=[opened,before,sha(raw)];self.rows[name]=decode(raw,limit)
                 require(self.files['immutable-inputs.json'][2]==e['immutableInputsSha256'])
                 self.snapshot=self.rows['immutable-inputs.json'];self._snapshot(data,render_manifest)
-                self._events();self.inputs=ReadOnlyInputs(data,self.snapshot['after'],authority=self._records_check,clock=clock)
-                self.deadline=min(self.deadline,self.inputs.deadline);self.check()
+                self._events();require(type(records_only)is bool)
+                # The explicit public successor independently admits its
+                # recorded label/data transition. This mode verifies only
+                # immutable predecessor records, never current input bytes.
+                if not records_only:
+                    self.inputs=ReadOnlyInputs(data,self.snapshot['after'],authority=self._records_check,clock=clock)
+                    self.deadline=min(self.deadline,self.inputs.deadline)
+                self.check()
             except BaseException:self.close(check=False);raise
 
         def _snapshot(self,data,manifest):
@@ -170,8 +176,10 @@ def infrastructure_evidence(IO,P):
                 require(IO.identity(os.fstat(fd))==before==IO.identity(os.stat(name,dir_fd=self.dirs[-1][1],follow_symlinks=False)))
                 require(sha(os.pread(fd,before[6]+1,0))==hashed)
 
-        def check(self):self._records_check();self.inputs.check()
-        def read(self,name):self.check();return self.inputs.read(name)
+        def check(self):
+            self._records_check()
+            if self.inputs is not None:self.inputs.check()
+        def read(self,name):require(self.inputs is not None);self.check();return self.inputs.read(name)
         def close(self,*,check=True):
             if self.closed:return
             error=None

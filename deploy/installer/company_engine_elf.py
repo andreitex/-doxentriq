@@ -1,5 +1,6 @@
 """Bounded ELF data checks; no loader, execution, signing or qualification authority."""
 import hashlib
+import re
 import struct
 
 LIBRARY = '/usr/lib64/doxentriq-runtime/libseccomp.so.2'
@@ -38,7 +39,76 @@ def contract(value):
     return value
 
 
-def _elf(raw, role, expected):
+class GlibcMismatch(ValueError):
+    """A numeric symbol requirement exceeds the selected platform baseline."""
+
+
+def _check_version_needs(tags, mapped, span, string, needed, role, baseline):
+    """Check declared version requirements only, without consulting the build host."""
+    require(0x6ffffffe in tags and 0x6fffffff in tags and 0x6ffffff0 in tags,
+            'ELF missing version metadata')
+    start, count = tags[0x6ffffffe][0], tags[0x6fffffff][0]
+    require(start % 4 == 0 and 1 <= count <= len(needed), 'ELF version table layout')
+    base = mapped(start, 16)
+
+    def record(offset, fmt):
+        # Bound both the walk and the extent. All records must fit the same
+        # file-backed mapping, including gaps between linked records.
+        require(offset % 4 == 0 and 0 <= offset <= 65536 - 16, 'ELF version record offset')
+        require(mapped(start, offset + 16) == base and mapped(start + offset, 16) == base + offset,
+                'ELF version record mapping')
+        return struct.unpack(fmt, span(base + offset, 16))
+
+    def version_hash(name):
+        # The dynamic loader also compares the SysV ELF hash in each Vernaux.
+        value = 0
+        for byte in name.encode('ascii'):
+            value = (value << 4) + byte
+            value = (value ^ ((value & 0xf0000000) >> 24)) & 0x0fffffff
+        return value
+
+    files, indices = set(), set()
+    offset = 0
+    highest = (0, 0, 0)
+    for i in range(count):
+        version, length, filename, aux, following = record(offset, '<HHIII')
+        provider = string(filename)
+        require(version == 1 and provider in needed and provider not in files and
+                1 <= length <= 256 - len(indices) and aux >= 16, 'ELF version requirement')
+        files.add(provider)
+        names = set()
+        cursor = offset + aux
+        for j in range(length):
+            digest, flags, index, name_offset, step = record(cursor, '<IHHII')
+            name = string(name_offset)
+            require(flags in (0, 2) and 2 <= index < 0x8000 and index not in indices and
+                    name not in names and digest == version_hash(name), 'ELF version auxiliary record')
+            indices.add(index)
+            names.add(name)
+            if provider == 'libgcc_s.so.1':
+                require(re.fullmatch(r'GCC_[0-9]{1,3}(?:\.[0-9]{1,3}){1,2}', name),
+                        'ELF unsupported GCC version')
+            else:
+                require(provider != 'libseccomp.so.2' and
+                        re.fullmatch(r'GLIBC_[1-9][0-9]{0,2}(?:\.(?:0|[1-9][0-9]{0,2})){1,2}', name),
+                        'ELF unsupported GLIBC version')
+                parts = tuple(map(int, name[6:].split('.')))
+                highest = max(highest, parts if len(parts) == 3 else (*parts, 0))
+            require(step == 0 if j + 1 == length else step >= 16, 'ELF auxiliary chain')
+            cursor += step
+        require(following == 0 if i + 1 == count else offset + following >= cursor + 16,
+                'ELF version chain')
+        offset += following
+    require('libc.so.6' in files, 'ELF missing libc version requirements')
+    if highest > (*baseline, 0):
+        component = 'runc' if role == 'runc' else 'private libseccomp'
+        required = '.'.join(map(str, highest if highest[2] else highest[:2]))
+        raise GlibcMismatch(f'{component} requires GLIBC_{required}. '
+                            f'The target baseline is GLIBC_{baseline[0]}.{baseline[1]}. '
+                            'Rebuild against a compatible target sysroot.')
+
+
+def _elf(raw, role, expected, glibc_baseline=None):
     require(type(raw) is bytes and 64 <= len(raw) <= (256 if role == 'runc' else 32)*1024**2)
     def span(offset, size):
         require(type(offset) is int and type(size) is int and 0 <= offset <= len(raw) and 0 <= size <= len(raw)-offset, 'ELF file range')
@@ -133,6 +203,8 @@ def _elf(raw, role, expected):
         return value.decode('ascii')
     needed=[string(x) for x in tags[1]]
     require(len(needed)==len(set(needed)) and sorted(needed)==expected['needed'],'ELF NEEDED differs from authenticated expectation')
+    if glibc_baseline is not None:
+        _check_version_needs(tags, mapped, span, string, needed, role, glibc_baseline)
     require(not tags.get(30,[0])[0]&~(8|16) and not tags.get(0x6ffffffb,[0])[0]&~(1|0x08000000), 'ELF dynamic loader flags')
     require(24 in tags or tags.get(30,[0])[0]&8 or tags.get(0x6ffffffb,[0])[0]&1,'ELF immediate binding')
     if role=='runc':
@@ -144,14 +216,17 @@ def _elf(raw, role, expected):
                 runpath=RUNPATH if role=='runc' else None,soname='libseccomp.so.2' if role=='library' else None)
 
 
-def verify_pair(runc, library, expected):
+def verify_pair(runc, library, expected, *, glibc_baseline=None):
     """Expected data must come from the already-held authenticated v2 payload.
 
     This data-only function cannot authenticate its caller or grant installation
     authority. Exact hashes and the signed company manifest establish that outer
     boundary. It never invokes the host loader or any target executable.
+    The owner packer supplies a (major, minor) ceiling for declared GLIBC
+    requirements. A passing result still does not establish ABI compatibility.
     """
     contract(expected)
     return dict(scope='COMPANY_PRIVATE_LIBRARY_ELF_DATA_ONLY',
-        runc=_elf(runc,'runc',expected['runc']),library=_elf(library,'library',expected['library']),
+        runc=_elf(runc,'runc',expected['runc'],glibc_baseline),
+        library=_elf(library,'library',expected['library'],glibc_baseline),
         payloadExecuted=False,abiQualified=False,securityQualified=False)

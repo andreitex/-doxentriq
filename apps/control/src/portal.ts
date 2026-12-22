@@ -6,6 +6,7 @@ import { releaseArtifactHash } from '../../../packages/core/src/index.ts';
 import { imageSchema } from '../../../packages/core/src/schemas.ts';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { directoryDescription } from './portal-listing.ts';
 
 const catalogSchema = z.object({ apps: z.array(z.object({ appId: z.string().uuid(), releaseId: z.string().uuid(), artifactHash: z.string().regex(/^[a-f0-9]{64}$/), images: z.array(imageSchema).min(1).max(32), auth: z.enum(['public', 'local', 'sso']) }).strict()).max(1000) }).strict();
 export function isPortalHost(host: string | undefined, config: Config): boolean { return !!config.appsOrigin && host === new URL(config.appsOrigin).host; }
@@ -29,6 +30,6 @@ export async function publicCatalog(store: Store, config: Config, dependencies: 
     const listing = state.portalListings[app.id];
     if (listing?.visibility === 'unlisted' || (entry.auth !== 'public' && listing?.visibility !== 'listed')) return [];
     if (listing && (listing.slug !== app.slug || listing.url !== `https://${app.slug}.${portalOrigin.host}/`)) return [];
-    return [{ id: app.id, name: listing?.name ?? app.name, description: listing?.description ?? app.description, kind: app.kind, access: entry.auth === 'public' ? 'public' : 'signin_required', url: `https://${app.slug}.${portalOrigin.host}/` }];
+    return [{ id: app.id, name: listing?.name ?? app.name, description: directoryDescription(listing), kind: app.kind, access: entry.auth === 'public' ? 'public' : 'signin_required', url: `https://${app.slug}.${portalOrigin.host}/` }];
   }).sort((a, b) => a.name.localeCompare(b.name)) }));
 }

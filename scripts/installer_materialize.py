@@ -16,10 +16,11 @@ from types import MappingProxyType, ModuleType
 
 SOURCES = tuple(sorted((
     'scripts/autosoft.sh', 'scripts/backup_quiescence.py', 'scripts/backup_recovery.py',
+    'scripts/boot_binding_refresh.py',
     'scripts/bootstrap.py', 'scripts/build-company-release.sh', 'scripts/certificates.sh',
     'scripts/checkpoint_admission.py', 'scripts/company_source.py', 'scripts/host_kernel_security.py',
     'scripts/identity.py', 'scripts/host_package_inventory.py', 'scripts/install-lock.sh',
-    'scripts/install-runtime-gate.sh', 'scripts/install.sh', 'scripts/installation_identity.py',
+    'scripts/install-runtime-gate.sh', 'scripts/install.sh', 'scripts/installation-status.py', 'scripts/installation_identity.py',
     'scripts/installer_parent.py', 'scripts/keycloak-provision.mjs', 'scripts/keycloak-start.sh',
     'scripts/lib.sh', 'scripts/maintenance-broker-security.mjs', 'scripts/maintenance.py',
     'scripts/maintenance_broker_security.py', 'scripts/maintenance_image_export.py',
@@ -39,7 +40,7 @@ PROVENANCE = ('release.json', 'release.sig', 'company-signing-public-key.pem')
 FIELDS = ('st_dev', 'st_ino', 'st_mode', 'st_uid', 'st_gid', 'st_nlink', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
 FILE_LIMIT = 1024**2
 TOTAL_LIMIT = 19*1024**2 + 32768 + 8192 + 16384 + 64 + 4096
-FILE_COUNT = 62
+FILE_COUNT = 64
 TREE_DIRECTORIES = ('', 'scripts', 'deploy', 'deploy/config', 'company-release')
 UNRELEASED_HANDLES = []
 
@@ -67,7 +68,7 @@ def capture(held):
     require(all(type(group) is MappingProxyType and set(group) == set(names) for group,names in zip(groups,expected)))
     meta=held.metadata
     require(type(meta) is MappingProxyType and meta.get('status') == 'SCHEMA3_SOURCE_DEPLOYMENT_AND_IMAGE_BYTES_AUTHENTICATED'
-        and type(meta.get('sourceFileCount')) is int and meta['sourceFileCount'] == 44
+        and type(meta.get('sourceFileCount')) is int and meta['sourceFileCount'] == len(SOURCES)
         and type(meta.get('deploymentFileCount')) is int and meta['deploymentFileCount'] == 10)
     require(all(meta.get(key) is True for key in ('signatureVerified','sourceAuthenticated','deploymentAuthenticated')))
     require(all(meta.get(key) is False for key in ('productionAuthorized','nativeAuthorized','installerActivated','trustContinuesAfterReturn')))
@@ -273,8 +274,7 @@ def materialized_deployment(held,parent,name,*,files=None,clock=time.monotonic):
 # Its archive stays with the original verifier/Store capability. The legacy
 # schema3 entry above remains independent and unchanged.
 PLATFORM_FOUNDATION_CONFIGS = (*CONFIGS, 'platform-sources.json')
-PLATFORM_FOUNDATION_EXTRA_SOURCES = ('scripts/installation-status.py',)
-PLATFORM_FOUNDATION_FILE_COUNT = 64
+PLATFORM_FOUNDATION_FILE_COUNT = 65
 PLATFORM_FOUNDATION_TOTAL_LIMIT = TOTAL_LIMIT + FILE_LIMIT
 _PLATFORM_FOUNDATION_SOURCES = set()
 
@@ -289,7 +289,7 @@ def _require_platform_foundation_source(held, verifier):
 
 
 def capture_platform_foundation(held, *, verifier):
-    """Capture 44 legacy host files, one diagnostic, ten templates and nine records.
+    """Capture 46 host scripts, ten templates and nine records.
 
     Genuine issuance in the caller's original verifier precedes source access.
     This does not authorize host effects, complete-bundle verification or full
@@ -303,7 +303,7 @@ def capture_platform_foundation(held, *, verifier):
     require(set(configs) == set(PLATFORM_FOUNDATION_CONFIGS)
             and set(provenance) == set(PROVENANCE))
     require(metadata.get('status') == 'SCHEMA4_COMPLETE_PLATFORM_SOURCE_BYTES_AUTHENTICATED'
-            and type(metadata.get('sourceFileCount')) is int and metadata['sourceFileCount'] == 44
+            and type(metadata.get('sourceFileCount')) is int and metadata['sourceFileCount'] == len(SOURCES)
             and type(metadata.get('deploymentFileCount')) is int and metadata['deploymentFileCount'] == 10)
     require(all(metadata.get(key) is True for key in
                 ('signatureVerified', 'sourceAuthenticated', 'deploymentAuthenticated', 'platformSourceAuthenticated')))
@@ -318,7 +318,7 @@ def capture_platform_foundation(held, *, verifier):
                 and type(row['path']) is str and row['path'] not in signed)
         signed[row['path']] = row
     rows, totals = {}, []
-    for names in ((*SOURCES, *PLATFORM_FOUNDATION_EXTRA_SOURCES), TEMPLATES):
+    for names in (SOURCES, TEMPLATES):
         total = 0
         for name in names:
             require(name in values and name in modes and name in signed)

@@ -91,7 +91,7 @@ test('oversized request or malformed protected token is rejected before dispatch
 
 test('native entrypoint has the fixed installed transport/secret path and fixed failure output', () => {
   const source = readFileSync(new URL('./maintenance-broker-security.mjs', import.meta.url), 'utf8');
-  assert.match(source, /await import\('\/app\/packages\/core\/src\/trusted-broker-http\.ts'\)/);
+  assert.match(source, /await import\('\/app\/packages\/core\/src\/trusted-broker-http\.js'\)/);
   assert.match(source, /const file = '\/run\/secrets\/broker-token'/);
   assert.match(source, /process\.stderr\.write\(FAILURE\)/);
   assert.doesNotMatch(source, /process\.env|console\.|response\.text\(|\.message\b|\.confirmedRejected\b/);

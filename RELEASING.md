@@ -16,6 +16,13 @@ production-supported release.
 
 ## Source review
 
+Maintainers can [stage, rebuild and verify the Rocky engine RPMs](tools/engine-rpm/README.md)
+in a dedicated offline builder. Keep binary inputs, package files, private
+catalogs and signing material outside the public source tree. The comparison
+report records reproducibility and file integrity. Release eligibility still
+requires the independent evidence described in the
+[foundation entry](docs/company-foundation-entry.md).
+
 Run the offline current-tree audit from the repository root:
 
 ```sh
@@ -71,6 +78,14 @@ Build locked, digest-pinned images; scan the current dependencies and images wit
 fresh feeds. Retain SBOMs, license notices, signed release artifacts and verifiable
 checksums. Review [dependency license metadata](docs/third-party-licenses.md);
 source-only distribution does not discharge obligations for later binary images. Historical scans are not evidence that a new release is currently clear.
+
+Record the [monitoring profile](docs/owner-source.md#choose-monitoring)
+with each candidate. Unsigned community builds default to core. Full includes
+Grafana and is required for signed and legacy company builds. Require fresh
+scan evidence for every selected image. A missing receipt, unavailable scan
+or Medium, High, Critical or unknown finding blocks that candidate. Changing
+profiles requires a new build and review. A verified Compose model and local
+image inventory do not prove startup.
 
 Complete clean install, rerun, interrupted install, reboot and failed encrypted
 mount checks for every OS advertised as supported. Verify restore and rollback

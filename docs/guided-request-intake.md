@@ -1,16 +1,17 @@
 # Doxentriq setup input preparation
 
 This component replaces hand-written request JSON for the existing private setup
-command. It is an optional company-produced delivery profile, not a complete
-clean-VM bootstrap. Public services remain disabled by the existing installer.
+command. It is an optional company-produced delivery profile. The default
+stops at private setup. The company can explicitly enable
+[public service startup](company-public-services.md) during package generation.
 
 IT must first authenticate the executing company entry through an independent
 channel and stage the protected company namespace described in
 [the foundation instructions](company-foundation-entry.md). It also needs an
 empty, root-owned mode 0700 `/opt/autosoft-company/requests` directory and Python
-3. Missing prerequisites cause a refusal; this command never installs packages.
-The future base-VM bootstrap still needs to own these prerequisites and delivery
-placement. A receipt cannot authenticate the initial code that reads it.
+3. Follow the [host preparation and guided placement steps](guided-private-installation.md)
+before running the wizard. Missing prerequisites cause a refusal. This command
+never installs packages. A receipt cannot authenticate the initial code that reads it.
 
 The company producer can add `--request-defaults FILE`,
 `--request-defaults-sha256 SHA256` and `--public-key FILE` to the existing
@@ -19,12 +20,15 @@ supplied together. The defaults select the separately prepared schema3 foundatio
 and schema4 platform release roots/digests and the approved gVisor identity.
 They contain no credentials, commands or administrator configuration. The
 existing original request validators check their closed fields, and the public
-key must match the independently bound company fingerprint.
+key must match the independently bound company fingerprint. When a company gVisor
+archive is supplied, both the producer and the delivered wizard check its version
+and archive SHA-512 against the defaults before creating the request pair.
 
 The resulting package adds `company-request-intake.py`,
 `guided-request-defaults.json`, `company-signing-public-key.pem` and
 `guided-delivery.txt`. The receipt contains the exact sizes and SHA256 digests of
-all ten executable/data members, including the guided entry. The company sends
+all twelve members in the current company engine delivery, including the guided
+entry and the two prerequisite files. The company sends
 its expected digest through the independent delivery channel. The guided entry
 checks the receipt and every member before invoking the pinned helper. The
 helper repeats those checks and checks the release JSON digests. Release
@@ -45,8 +49,11 @@ canonical setup request files and their evidence. It does not create a volume,
 start services or ask for model/SSO credentials. The existing protected
 configuration questionnaire still owns those settings.
 
-After checking the complete pair, the command prints the original
-`--install-private FOUNDATION_REQUEST FULL_REQUEST` command. A completed rerun
+After checking the complete pair, the wizard prints
+`--install-private FOUNDATION_REQUEST FULL_REQUEST` for the default delivery.
+When the company selected `--public-services`, the wizard warns that HTTPS
+will become public and prints `--install-services` instead. Neither preparing
+requests nor checking their status starts services. A completed rerun
 verifies and redisplays the same pair without new prompts or a new operation.
 The original child commands continue to own their installer locks, independent
 verification and recovery boundaries.

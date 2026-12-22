@@ -73,7 +73,15 @@ export class RabbitDispatcher {
     }
   }
   private delivery(session: BrokerSession, channel: ConfirmChannel, engine: Pick<WorkflowEngine, 'run'>, message: ConsumeMessage | null): void {
-    if (!message) return;
+    if (!message) {
+      // Broker-side cancellation removes the consumer without necessarily
+      // closing its channel. Reconnect instead of reporting a ready worker.
+      session.ready = false; delete session.consumerTag;
+      if (this.session !== session || this.closing) return;
+      session.closed = true; this.session = null;
+      void this.closeConnection(session).catch(() => undefined); this.reconnect(engine);
+      return;
+    }
     const nack = (requeue: boolean) => { if (!session.closed) try { channel.nack(message, false, requeue); } catch { /* Its original connection retains redelivery responsibility. */ } };
     if (this.closing || session.closed) { nack(true); return; }
     const task = this.jobs.run(async () => {
@@ -111,6 +119,7 @@ export class RabbitDispatcher {
     return task;
   }
   available(): boolean { return !this.closing && this.session !== null && this.session.channel !== null && this.session.ready && !this.session.closed; }
+  consumerAvailable(): boolean { return this.available() && typeof this.session?.consumerTag === 'string' && this.session.consumerTag.length > 0; }
   private reconnect(engine?: Pick<WorkflowEngine, 'run'>): void {
     if (this.closing || this.reconnectTimer) return;
     this.reconnectTimer = setTimeout(() => { this.reconnectTimer = null; void this.start(engine).catch(() => this.reconnect(engine)); }, this.options.reconnectMs ?? 5000); this.reconnectTimer.unref();

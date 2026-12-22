@@ -57,9 +57,12 @@ class RecoveryTests(unittest.TestCase):
         ])
 
     def test_already_mounted_storage_is_not_reopened_or_remounted(self):
-        with self.prepared(active=True, mounts=({'mounted': True}, {'mounted': True})):
+        with self.prepared(active=True, mounts=({'mounted': True}, {'mounted': True})), contextlib.redirect_stdout(io.StringIO()) as message:
             RECOVERY.recover(self.run_command)
         self.assertEqual(self.calls, [['cryptsetup', 'luksUUID', str(Path('/fixture/storage.luks'))]])
+        self.assertIn('autosoft installation-status',message.getvalue())
+        self.assertIn('No services were started',message.getvalue())
+        self.assertNotIn('Run autosoft check',message.getvalue())
 
     def test_populated_unmounted_directory_is_never_hidden(self):
         with self.prepared(), patch.object(Path, 'iterdir', return_value=iter([Path('/fixture/data/existing')])):

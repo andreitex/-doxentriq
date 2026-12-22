@@ -101,7 +101,7 @@ class DailySecurityTests(unittest.TestCase):
         self.assertEqual(json.loads(body), dict(appId=release['appId'], releaseId=release['id'], commit=release['commit'], images=release['images']))
         self.assertEqual(argv[:12], ['docker','run','--rm','--read-only','--user=10001:10001','--cap-drop=ALL','--security-opt=no-new-privileges','--memory=256m','--pids-limit=64','--network=autosoft_runtime','--env','NODE_EXTRA_CA_CERTS=/etc/autosoft/ca.crt'])
         self.assertEqual(argv[12:18], ['--volume', str(obj.data/'tls/ca.crt')+':/etc/autosoft/ca.crt:ro,z', '--volume', str(obj.data/'secrets/runtime/broker-token')+':/run/secrets/broker-token:ro,z', '--volume', str(obj.root/'scripts/maintenance-broker-security.mjs')+':/opt/maintenance-broker-security.mjs:ro,z'])
-        self.assertEqual(argv[18:], ['-i',obj.images['platform'],'node','--import','tsx','/opt/maintenance-broker-security.mjs'])
+        self.assertEqual(argv[18:], ['-i',obj.images['platform'],'node','/opt/maintenance-broker-security.mjs'])
         self.assertFalse(any('docker.sock' in arg for arg in argv))
 
     def test_actual_method_preserves_report_identity_status_and_one_call_failure_gates(self):

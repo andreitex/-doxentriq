@@ -17,7 +17,7 @@ async function setup() {
   for (const [path, content] of Object.entries(files)) await writeFile(join(dist, path), content);
   await writeFile(join(dist, '.vite', 'manifest.json'), JSON.stringify({ 'portal.html': { file: 'assets/portal.js', imports: ['_shared.js'], css: ['assets/portal.css'] }, '_shared.js': { file: 'assets/shared.js' }, 'index.html': { file: 'assets/admin.js' } }));
   const store = new JsonStore(); await store.initialize(); const now = new Date().toISOString();
-  const app: AppRecord = { id: randomUUID(), slug: 'document-library', name: 'Document library', description: 'Public read-only catalog', kind: 'web', status: 'published', activeReleaseId: null, url: 'https://untrusted-stored-address.invalid/', previewUrl: null, createdAt: now, updatedAt: now };
+  const app: AppRecord = { id: randomUUID(), slug: 'document-library', name: 'Document library', description: 'Private legacy build instructions', kind: 'web', status: 'published', activeReleaseId: null, url: 'https://untrusted-stored-address.invalid/', previewUrl: null, createdAt: now, updatedAt: now };
   const release: ReleaseRecord = { id: randomUUID(), appId: app.id, version: '0.1.0', summary: 'Public documents', artifactHash: '', commit: 'a'.repeat(40), images: [`registry.test/app@sha256:${'b'.repeat(64)}`], schemaVersion: 1, compatibleSchemaMin: 1, compatibleSchemaMax: 1, baseReleaseId: null, status: 'published', evidence: { status: 'passed', checkedAt: now, feedUpdatedAt: now, findings: [], checks: ['dependencies', 'build', 'application_tests', 'security', 'image_packaging', 'preview', 'migration_rehearsal', 'acceptance'].map(name => ({ name, passed: true, detail: 'Fixture verified' })) }, migrations: [], createdAt: now, publishedAt: now };
   release.artifactHash = releaseArtifactHash(release); app.activeReleaseId = release.id;
   const privateApp = { ...app, id: randomUUID(), slug: 'private-app', name: 'Hidden private app' }, privateRelease = { ...release, id: randomUUID(), appId: privateApp.id }; privateRelease.artifactHash = releaseArtifactHash(privateRelease); privateApp.activeReleaseId = privateRelease.id;
@@ -32,7 +32,8 @@ test('anonymous apps catalog contains only exact broker-verified public active r
   const context = await setup(); const host = 'apps.example.test:8443';
   try {
     const response = await context.server.inject({ method: 'GET', url: '/api/public/v1/apps', remoteAddress: '198.51.100.5', headers: { host, cookie: 'autosoft_session=forged-admin', authorization: 'Bearer ignored-platform-secret' } }); assert.equal(response.statusCode, 200, response.body); assert.equal(response.headers['cache-control'], 'no-store'); assert.equal(response.cookies.length, 0); assert.equal(await context.store.read(state => Object.keys(state.sessions).length), 0);
-    assert.deepEqual(response.json(), { schemaVersion: 2, portalOrigin: 'https://apps.example.test:8443', listingPolicy: 'explicit_listing', apps: [{ id: context.app.id, name: context.app.name, description: context.app.description, kind: 'web', access: 'public', url: 'https://document-library.apps.example.test:8443/' }] });
+    assert.deepEqual(response.json(), { schemaVersion: 2, portalOrigin: 'https://apps.example.test:8443', listingPolicy: 'explicit_listing', apps: [{ id: context.app.id, name: context.app.name, description: '', kind: 'web', access: 'public', url: 'https://document-library.apps.example.test:8443/' }] });
+    assert.ok(!response.body.includes(context.app.description));
     for (const secret of ['not-exposed-ciphertext', 'Hidden private app', 'artifactHash', 'registry.test', 'untrusted-stored-address']) assert.ok(!response.body.includes(secret));
     await context.store.transaction(state => { state.apps[context.app.id]!.status = 'building'; }); const improving = await context.server.inject({ method: 'GET', url: '/api/public/v1/apps', headers: { host } }); assert.equal(improving.json().apps.length, 1, 'A currently published public app stays visible during a new build.');
     context.setCatalog({ apps: [{ appId: context.app.id, releaseId: randomUUID(), artifactHash: context.release.artifactHash, images: context.release.images, auth: 'public' }] }); const stale = await context.server.inject({ method: 'GET', url: '/api/public/v1/apps', headers: { host } }); assert.deepEqual(stale.json().apps, []);
@@ -87,7 +88,7 @@ test('protected listing needs explicit disclosure, rejects stale changes and pre
     const session = await c.server.inject({ method: 'GET', url: '/api/v1/session' }); const cookie = session.cookies[0]!;
     const headers = { cookie: `${cookie.name}=${cookie.value}`, origin: c.config.publicOrigin, 'x-csrf-token': session.json().csrfToken as string };
     const url = `/api/v1/apps/${c.app.id}/portal-listing`;
-    const payload = { revision: 0, visibility: 'listed', releaseId: c.release.id, artifactHash: c.release.artifactHash, acknowledgePublicListing: true, name: c.app.name, description: c.app.description, slug: c.app.slug, url: 'https://document-library.apps.example.test:8443/' };
+    const payload = { revision: 0, visibility: 'listed', releaseId: c.release.id, artifactHash: c.release.artifactHash, acknowledgePublicListing: true, name: c.app.name, description: c.app.description, directoryDescription: 'Reviewed catalog summary', slug: c.app.slug, url: 'https://document-library.apps.example.test:8443/' };
     assert.equal((await c.server.inject({ method: 'PUT', url, headers, payload: { ...payload, acknowledgePublicListing: false } })).statusCode, 400);
     assert.equal((await c.server.inject({ method: 'PUT', url, headers: { ...headers, 'x-csrf-token': 'wrong' }, payload })).statusCode, 403);
     assert.equal((await c.server.inject({ method: 'PUT', url, headers, payload: { ...payload, name: 'Different reviewed name' } })).statusCode, 409);
@@ -101,7 +102,7 @@ test('protected listing needs explicit disclosure, rejects stale changes and pre
     assert.equal(unchanged.history[0]!.url, payload.url); assert.equal(unchanged.history[0]!.releaseId, c.release.id); assert.equal(unchanged.history[0]!.artifactHash, c.release.artifactHash);
     assert.equal((await c.server.inject({ method: 'PUT', url, headers, payload })).statusCode, 409);
     await c.store.transaction(state => { state.apps[c.app.id]!.description = 'Unreviewed new description'; });
-    assert.equal((await catalog()).apps[0].description, c.app.description, 'Only reviewed metadata is disclosed');
+    assert.equal((await catalog()).apps[0].description, payload.directoryDescription, 'Only reviewed metadata is disclosed');
     const hidden = await c.server.inject({ method: 'PUT', url, headers, payload: { ...payload, revision: 1, visibility: 'unlisted', description: 'Unreviewed new description' } }); assert.equal(hidden.statusCode, 200, hidden.body);
     assert.deepEqual((await catalog()).apps, []);
     assert.equal((await c.store.read(state => Object.values(state.portalListingHistory))).length, 2);
@@ -130,7 +131,7 @@ test('directory approval binds the reviewed origin and serializes simultaneous d
     assert.equal(settings.url, 'https://document-library.apps.example.test:8443/');
     assert.equal(settings.slug, c.app.slug); assert.equal(settings.canList, true);
     const { revision, name, description, slug, releaseId, artifactHash } = settings;
-    const payload = { revision, name, description, slug, releaseId, artifactHash, url: settings.url, visibility: 'listed', acknowledgePublicListing: true };
+    const payload = { revision, name, description, directoryDescription: 'Reviewed catalog summary', slug, releaseId, artifactHash, url: settings.url, visibility: 'listed', acknowledgePublicListing: true };
     c.config.appsOrigin = 'https://moved.example.test';
     assert.equal((await c.server.inject({ method: 'PUT', url, headers, payload })).statusCode, 409);
     assert.deepEqual(await c.store.read(state => state.portalListingHistory), {});
@@ -147,13 +148,119 @@ test('directory approval binds the reviewed origin and serializes simultaneous d
   } finally { await c.close(); }
 });
 
+async function reviewDirectory(c: Awaited<ReturnType<typeof setup>>) {
+  const session = await c.server.inject({ method: 'GET', url: '/api/v1/session' });
+  const cookie = session.cookies[0]!;
+  const headers = { cookie: `${cookie.name}=${cookie.value}`, origin: c.config.publicOrigin, 'x-csrf-token': session.json().csrfToken as string };
+  const url = `/api/v1/apps/${c.app.id}/portal-listing`;
+  const settings = async () => (await c.server.inject({ method: 'GET', url, headers })).json();
+  const { revision, name, description, slug, releaseId, artifactHash, url: link } = await settings();
+  const body = { revision, name, description, slug, releaseId, artifactHash, url: link, visibility: 'default', acknowledgePublicListing: true };
+  const put = (changes: Record<string, unknown>, csrf = headers['x-csrf-token']) =>
+    c.server.inject({ method: 'PUT', url, headers: { ...headers, 'x-csrf-token': csrf }, payload: { ...body, ...changes } });
+  const catalog = async () => {
+    const response = await c.server.inject({ method: 'GET', url: '/api/public/v1/apps', headers: { host: 'apps.example.test:8443' } });
+    assert.equal(response.statusCode, 200);
+    return response.json().apps;
+  };
+  return { settings, put, catalog, cookie };
+}
+
+test('owner can replace and clear a public directory description without changing default discovery or app metadata', async () => {
+  const c = await setup();
+  try {
+    const { settings, put, catalog } = await reviewDirectory(c);
+    assert.equal((await settings()).directoryDescription, '');
+    assert.equal((await catalog())[0].description, '');
+    assert.equal((await put({ visibility: 'listed' })).statusCode, 409, 'Old clients cannot list an unreviewed workspace description');
+    assert.deepEqual(await c.store.read(state => state.portalListings), {});
+    const updated = await put({ directoryDescription: 'Browse documents' });
+    assert.equal(updated.statusCode, 200, updated.body);
+    assert.equal((await catalog())[0].description, 'Browse documents');
+    assert.equal((await settings()).visibility, 'default');
+    assert.equal((await settings()).directoryDescription, 'Browse documents');
+    assert.equal((await put({ directoryDescription: 'Stale change' })).statusCode, 409);
+    const cleared = await put({ revision: 1, directoryDescription: '' });
+    assert.equal(cleared.statusCode, 200, cleared.body);
+    assert.equal((await catalog())[0].description, '');
+    assert.equal((await settings()).directoryDescription, '');
+    assert.deepEqual(await c.store.read(state => state.apps[c.app.id]), c.app);
+    await c.store.transaction(state => { state.apps[c.app.id]!.description = 'Private notes added later'; });
+    assert.equal((await catalog())[0].description, '');
+    c.setCatalog({ apps: [{ appId: c.app.id, releaseId: c.release.id, artifactHash: c.release.artifactHash, images: c.release.images, auth: 'local' }] });
+    assert.deepEqual(await catalog(), [], 'The original default still hides a protected application');
+    const history = await c.store.read(state => Object.values(state.portalListingHistory));
+    assert.deepEqual(history.map(entry => [entry.revision, entry.description, entry.visibility]), [[1, 'Browse documents', 'default'], [2, '', 'default']]);
+    for (const entry of history) {
+      assert.ok(entry.changedBy && entry.changedAt);
+      assert.equal(entry.releaseId, c.release.id);
+      assert.equal(entry.artifactHash, c.release.artifactHash);
+    }
+    assert.equal(await c.store.read(state => state.apps[c.app.id]!.description), 'Private notes added later');
+  } finally { await c.close(); }
+});
+
+test('a hidden app can be corrected before listing and old clients cannot republish the original description', async () => {
+  const c = await setup();
+  try {
+    c.setCatalog({ apps: [{ appId: c.app.id, releaseId: c.release.id, artifactHash: c.release.artifactHash, images: c.release.images, auth: 'sso' }] });
+    const { settings, put, catalog } = await reviewDirectory(c);
+    const hidden = { visibility: 'unlisted', acknowledgePublicListing: false };
+    assert.equal((await put(hidden)).statusCode, 200);
+    assert.equal((await put({ ...hidden, revision: 1, directoryDescription: '' })).statusCode, 200);
+    assert.deepEqual(await catalog(), []);
+    assert.equal((await settings()).directoryDescription, '');
+    assert.equal((await put({ revision: 2, visibility: 'default', directoryDescription: '' })).statusCode, 409);
+    assert.equal((await put({ revision: 2, visibility: 'listed' })).statusCode, 409);
+    assert.equal((await put({ revision: 2, visibility: 'listed', directoryDescription: '' })).statusCode, 200);
+    assert.equal((await catalog())[0].description, '');
+    assert.equal((await catalog())[0].access, 'signin_required');
+    assert.equal((await put({ ...hidden, revision: 3 })).statusCode, 200);
+    assert.equal((await settings()).directoryDescription, '');
+    assert.deepEqual(await catalog(), []);
+    assert.deepEqual(await c.store.read(state => state.apps[c.app.id]), c.app);
+    assert.deepEqual(await c.store.read(state => state.accessSnapshots), {});
+    assert.equal(await c.store.read(state => Object.keys(state.portalListingHistory).length), 4);
+  } finally { await c.close(); }
+});
+
+test('directory edits enforce owner MFA, current evidence, acknowledgment and credential filtering before any write', async () => {
+  const c = await setup();
+  try {
+    const { put, cookie } = await reviewDirectory(c);
+    const change = { directoryDescription: 'Shared library' };
+    assert.equal((await put(change, 'wrong')).statusCode, 403);
+    assert.equal((await put({ ...change, acknowledgePublicListing: false })).statusCode, 400);
+    assert.equal((await put({ ...change, description: 'Unreviewed app text' })).statusCode, 409);
+    assert.equal((await put({ ...change, artifactHash: '0'.repeat(64) })).statusCode, 409);
+    assert.equal((await put({ ...change, releaseId: randomUUID() })).statusCode, 409);
+    assert.equal((await put({ directoryDescription: 'a'.repeat(5001) })).statusCode, 400);
+    c.config.brokerToken = randomUUID();
+    for (const visibility of ['default', 'listed', 'unlisted']) {
+      const response = await put({ directoryDescription: c.config.brokerToken, visibility });
+      assert.equal(response.statusCode, 400); assert.ok(!response.body.includes(c.config.brokerToken));
+    }
+    c.config.authMode = 'oidc';
+    for (const localOwner of [true, false]) {
+      await c.store.transaction(state => {
+        const saved = state.sessions[cookie.value]!;
+        saved.principal = { id: 'tester', name: 'Tester', localOwner, mfa: !localOwner, roles: ['platform-admin'] };
+        saved.accessExpiresAt = new Date(Date.now() + 3600000).toISOString();
+      });
+      assert.equal((await put(change)).statusCode, 403);
+    }
+    assert.deepEqual(await c.store.read(state => state.portalListings), {});
+    assert.deepEqual(await c.store.read(state => state.portalListingHistory), {});
+  } finally { await c.close(); }
+});
+
 test('published updates and compatible rollback preserve the independent directory decision', async () => {
   const c = await setup();
   try {
     const session = await c.server.inject({ method: 'GET', url: '/api/v1/session' }), cookie = session.cookies[0]!;
     const headers = { cookie: `${cookie.name}=${cookie.value}`, origin: c.config.publicOrigin, 'x-csrf-token': session.json().csrfToken as string };
     const payload = { revision: 0, visibility: 'listed', releaseId: c.release.id, artifactHash: c.release.artifactHash, acknowledgePublicListing: true, name: c.app.name, description: c.app.description, slug: c.app.slug, url: 'https://document-library.apps.example.test:8443/' };
-    const accepted = await c.server.inject({ method: 'PUT', url: `/api/v1/apps/${c.app.id}/portal-listing`, headers, payload });
+    const accepted = await c.server.inject({ method: 'PUT', url: `/api/v1/apps/${c.app.id}/portal-listing`, headers, payload: { ...payload, directoryDescription: '' } });
     assert.equal(accepted.statusCode, 200, accepted.body);
     const next: ReleaseRecord = { ...c.release, id: randomUUID(), version: '0.2.0', commit: 'c'.repeat(40) };
     next.artifactHash = releaseArtifactHash(next);
@@ -168,6 +275,7 @@ test('published updates and compatible rollback preserve the independent directo
       const catalog = await c.server.inject({ method: 'GET', url: '/api/public/v1/apps', headers: { host: 'apps.example.test:8443' } });
       assert.equal(catalog.statusCode, 200, catalog.body);
       assert.equal(catalog.json().apps[0].name, c.app.name);
+      assert.equal(catalog.json().apps[0].description, '');
       assert.equal(catalog.json().apps[0].access, 'signin_required');
     }
     const history = await c.store.read(state => Object.values(state.portalListingHistory));

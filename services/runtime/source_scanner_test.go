@@ -9,10 +9,41 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
 )
+
+func TestSourceScannerPythonLockFilenamePattern(t *testing.T) {
+	command := sourceScannerCommand()
+	var patterns []string
+	for i, argument := range command {
+		if argument == "--file-patterns" {
+			if i+1 >= len(command) {
+				t.Fatal("missing analyzer filename pattern")
+			}
+			patterns = append(patterns, command[i+1])
+		}
+	}
+	if len(patterns) != 1 || !strings.HasPrefix(patterns[0], "pip:") {
+		t.Fatalf("expected one pip filename pattern, got %q", patterns)
+	}
+	// Trivy passes this suffix directly to regexp.Compile; no shell unescaping
+	// occurs. Exercise the filename behavior rather than a command-string copy.
+	pattern, err := regexp.Compile(strings.TrimPrefix(patterns[0], "pip:"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !pattern.MatchString("requirements.lock") {
+		t.Fatal("the supported Python lock file would not be scanned")
+	}
+	for _, name := range []string{"requirementsXlock", `requirements\Xlock`, "requirements.lock.bak", "sub/requirements.lock", "Requirements.lock", "requirements.lock\n"} {
+		if pattern.MatchString(name) {
+			t.Errorf("unexpected filename accepted: %q", name)
+		}
+	}
+}
 
 func sourceScannerFixtureNetwork(id string) map[string]any {
 	return map[string]any{"Id": id, "Name": "none", "Driver": "null", "Scope": "local", "Internal": false, "Attachable": false, "Ingress": false, "Options": nil, "IPAM": map[string]any{"Config": nil}}

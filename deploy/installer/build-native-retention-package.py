@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import stat
 import sys
+import zlib
 from types import ModuleType
 
 PROGRAMS = {
@@ -36,6 +37,16 @@ PROGRAMS = {
     'render_commands': 'deploy/installer/company_render_commands.py',
     'render_verify': 'deploy/installer/company_render_verify.py',
     'render_worker': 'deploy/installer/company_render_worker.py',
+    'acme_authority': 'deploy/installer/company_acme_authority.py',
+    'acme_certificates': 'deploy/installer/company_acme_certificates.py',
+    'acme_lifecycle': 'deploy/installer/company_acme_lifecycle.py',
+    'acme_storage': 'deploy/installer/company_acme_storage.py',
+    'acme_profile': 'deploy/installer/company_acme_profile.py',
+    'acme_tools': 'deploy/installer/company_acme_tools.py',
+    'acme_commands': 'deploy/installer/company_acme_commands.py',
+    'acme_io': 'deploy/installer/company_acme_io.py',
+    'acme_render': 'deploy/installer/company_acme_render.py',
+    'acme_renewal': 'deploy/installer/company_acme_renewal.py',
     'host_tool_profiles': 'deploy/installer/company_host_tool_profiles.py',
     'host_packages': 'deploy/installer/company_host_packages.py',
     'host_package_runtime': 'deploy/installer/company_host_package_runtime.py',
@@ -62,6 +73,13 @@ PROGRAMS = {
     'quota_units': 'deploy/installer/company_quota_units.py',
     'quota_service': 'deploy/installer/company_quota_service.py',
     'quota_worker': 'deploy/installer/company_quota_worker.py',
+    'public_policy': 'deploy/installer/company_public_policy.py',
+    'public_io': 'deploy/installer/company_public_io.py',
+    'public_probe': 'deploy/installer/company_public_probe.py',
+    'public_commands': 'deploy/installer/company_public_commands.py',
+    'public_worker': 'deploy/installer/company_public_worker.py',
+    'boot_runtime': 'deploy/installer/company_boot_runtime.py',
+    'boot_worker': 'deploy/installer/company_boot_worker.py',
 
 }
 MAX_WORKER = 2*1024**2
@@ -70,6 +88,25 @@ FIELDS = ('st_dev','st_ino','st_mode','st_uid','st_gid','st_nlink','st_size','st
 
 def pin(raw): return dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
 def encoded(raw): return dict(**pin(raw), base64=base64.b64encode(raw).decode('ascii'))
+
+
+def compressed_delivery(raw):
+    if type(raw) is not bytes or not 0 < len(raw) <= 1024*1024:
+        raise ValueError('bounded-delivery-required')
+    packed = zlib.compress(raw, 9)
+    if len(packed) > 1024*1024+1024:
+        raise ValueError('compressed-delivery-limit')
+    return dict(encoding='zlib-base64', **encoded(packed))
+
+
+def compressed_program(raw):
+    if type(raw) is not bytes or not 0 < len(raw) <= 131072:
+        raise ValueError('bounded-program-required')
+    packed = zlib.compress(raw, 9)
+    if len(packed) > 131072+1024:
+        raise ValueError('compressed-program-limit')
+    # Original source identity is independent of the transport encoding.
+    return dict(**pin(raw), encoding='zlib-base64', payload=encoded(packed))
 
 
 def protected_read(path, maximum=131072):
@@ -122,7 +159,7 @@ def read_company_host_catalog(source_root,path,expected_sha256,*,reader=protecte
     return raw
 
 
-def assemble(root, fingerprint, *, reader, host_tool_catalog=None, host_package_catalog=None, engine_catalog=None):
+def assemble(root, fingerprint, *, reader, host_tool_catalog=None, host_package_catalog=None, engine_catalog=None, public_services=False, boot_persistence=False, prerequisite_inputs=None, now=None):
     if engine_catalog is not None and (host_tool_catalog is not None or host_package_catalog is not None):
         raise ValueError('mixed-vendor-and-company-catalogs-refused')
     root = Path(root)
@@ -142,8 +179,8 @@ def assemble(root, fingerprint, *, reader, host_tool_catalog=None, host_package_
         operational_catalog=catalog, fingerprint=fingerprint, full_package_raw=full,
         full_package_pin=pin(full), reader=captured_reader)
     bootstrap = ('scripts/verify-release.py', 'scripts/installer_parent.py')
-    package = dict(programs={label: encoded(captures[path]) for label, path in PROGRAMS.items()},
-        delivery=base64.b64encode(delivery).decode('ascii'), authentication=dict(
+    package = dict(schemaVersion=3, programs={label: (compressed_program(captures[path]) if label.startswith('acme_') else encoded(captures[path])) for label, path in PROGRAMS.items()},
+        delivery=compressed_delivery(delivery), authentication=dict(
             delivery_pin=pin(delivery), launch_pins=launch_pins, package_pins=package_pins,
             operational_catalog=catalog, fingerprint=fingerprint, full_package_pin=pin(full),
             bootstrap_records={path: base64.b64encode(captures[path]).decode('ascii') for path in bootstrap},
@@ -182,14 +219,42 @@ def assemble(root, fingerprint, *, reader, host_tool_catalog=None, host_package_
         engine.decode(engine_catalog,expected_catalog_sha256=hashlib.sha256(engine_catalog).hexdigest())
         captured=encoded(engine_catalog)
     worker=worker.replace(marker,b'HOST_ENGINE_CATALOG = '+repr(captured).encode('ascii'))
+    marker=b'PUBLIC_SERVICES_ENABLED = False  # '+b'@PUBLIC_SERVICES_ENABLED@'
+    if type(public_services)is not bool or worker.count(marker)!=1:raise ValueError('exact-public-service-producer-option-required')
+    worker=worker.replace(marker,b'PUBLIC_SERVICES_ENABLED = '+str(public_services).encode('ascii'))
+    marker=b'BOOT_PERSISTENCE_ENABLED = False  # '+b'@BOOT_PERSISTENCE_ENABLED@'
+    if type(boot_persistence)is not bool or boot_persistence and not public_services or worker.count(marker)!=1:raise ValueError('exact-boot-persistence-producer-option-required')
+    worker=worker.replace(marker,b'BOOT_PERSISTENCE_ENABLED = '+str(boot_persistence).encode('ascii'))
+    marker=b'ACME_TOOL_INPUTS = None  # '+b'@COMPANY_ACME_TOOL_INPUTS@'
+    if worker.count(marker)!=1:raise ValueError('acme-tool-input-template-unavailable')
+    tool_inputs=None
+    if prerequisite_inputs is not None:
+        # Reuse the same independently authenticated prerequisite bytes already
+        # admitted by the guided foundation producer. Never derive pins from a
+        # machine's installed binaries or a request parameter.
+        loaded={}
+        for name in ('company_prerequisites.py','company_prerequisite_runtime.py','company_prerequisite_inputs.py'):
+            path='deploy/installer/'+name
+            raw=reader(root/path,131072);captures[path]=raw
+            loaded[name]=module('acme_producer_'+name.removesuffix('.py'),raw)
+        tools=module('acme_tool_projection',captures[PROGRAMS['acme_tools']])
+        tool_inputs=tools.prepare(prerequisite_inputs,prerequisites=loaded['company_prerequisites.py'],
+            runtime=loaded['company_prerequisite_runtime.py'],external_inputs=loaded['company_prerequisite_inputs.py'],
+            backend_sha256=hashlib.sha256(captures['deploy/installer/company_prerequisite_runtime.py']).hexdigest(),
+            now=int(__import__('time').time())if now is None else now)
+    worker=worker.replace(marker,b'ACME_TOOL_INPUTS = '+repr(tool_inputs).encode('ascii'))
     if len(worker) > MAX_WORKER: raise ValueError('native-worker-package-limit')
     return worker
 
 
-def assemble_entry(root, worker, *, reader, configuration=False, repository=False, runtime_pair=False, continuation=False, render=False, preparation=False, infrastructure=False, initialization=False, quota=False):
+def assemble_entry(root, worker, *, reader, configuration=False, repository=False, runtime_pair=False, continuation=False, render=False, preparation=False, infrastructure=False, initialization=False, quota=False, public_services=False, boot_persistence=False):
     root = Path(root)
-    if any(type(v) is not bool for v in (configuration,repository,runtime_pair,continuation,render,preparation,infrastructure,initialization,quota)) or sum((configuration,repository,runtime_pair,continuation,render,preparation,infrastructure,initialization,quota))>1:
+    if any(type(v) is not bool for v in (configuration,repository,runtime_pair,continuation,render,preparation,infrastructure,initialization,quota,public_services)) or sum((configuration,repository,runtime_pair,continuation,render,preparation,infrastructure,initialization,quota,public_services))>1:
         raise ValueError('exact-companion-entry-scope-required')
+    if public_services:
+        if b'PUBLIC_SERVICES_ENABLED = True\n'not in worker:raise ValueError('public-enabled-company-worker-required')
+        quota=True
+    if type(boot_persistence)is not bool or boot_persistence and(not public_services or b'BOOT_PERSISTENCE_ENABLED = True\n'not in worker):raise ValueError('boot-enabled-company-worker-required')
     path = 'company-initialize.sh' if initialization or quota else 'company-infrastructure.sh' if infrastructure else 'company-prepare.sh' if preparation else 'company-render.sh' if render else 'company-continue.sh' if continuation else 'company-runtime-pair.sh' if runtime_pair else 'company-repository.sh' if repository else 'company-configure.sh' if configuration else 'company-retention.sh'
     entry = reader(root/('deploy/installer/'+path),32768)
     if quota:
@@ -197,12 +262,22 @@ def assemble_entry(root, worker, *, reader, configuration=False, repository=Fals
         end=b'}\ncompany_initialize_entry "$@"\n'
         entry=entry.replace(b'\r\n',b'\n')
         if entry.count(start)!=1 or not entry.endswith(end):raise ValueError('exact-initialization-tail-required')
-        tail=reader(root/'deploy/installer/company-quota-stage.sh',8192)
+        tail=reader(root/('deploy/installer/company-boot-stage.sh'if boot_persistence else'deploy/installer/company-public-stage.sh'if public_services else'deploy/installer/company-quota-stage.sh'),8192)
         if b'\r' in tail or not tail.endswith(b'\n'):raise ValueError('quota-stage-lf-required')
         entry=entry[:entry.index(start)]+tail+end
         entry=entry.replace(b'--retain-render-and-initialize-private',b'--retain-render-initialize-and-start-quota')
         entry=entry.replace(b'--recover-private-initialization',b'--recover-private-quota')
         entry=entry.replace(b'company-private-infrastructure company-initial-identity)',b'company-private-infrastructure company-initial-identity company-private-quota)')
+        if public_services:
+            entry=entry.replace(b'--retain-render-initialize-and-start-quota',b'--retain-render-initialize-and-start-services')
+            entry=entry.replace(b'--recover-private-quota',b'--recover-public-services')
+            entry=entry.replace(b'company-initial-identity company-private-quota)',b'company-initial-identity company-private-quota company-public-services)')
+            entry=entry.replace(b'Continue a verified foundation through private services and identity.',b'Continue a verified foundation through private identity, quota and public services.')
+            entry=entry.replace(b'Public startup and complete installation acceptance remain pending.',b'Public HTTPS startup is included; operational timers and complete acceptance remain pending.')
+            if boot_persistence:
+                entry=entry.replace(b'--retain-render-initialize-and-start-services',b'--retain-render-initialize-start-and-enable-boot')
+                entry=entry.replace(b'--recover-public-services',b'--recover-boot-persistence')
+                entry=entry.replace(b'company-private-quota company-public-services)',b'company-private-quota company-public-services company-boot-persistence)')
     if continuation or render or infrastructure or initialization or quota:
         retention = reader(root/'deploy/installer/company-retention.sh',32768)
         start = b'  for stage in company-platform-store company-source-materialize; do\n'

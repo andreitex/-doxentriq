@@ -33,6 +33,8 @@ class Held:
     def __init__(self,events):
         self.events=events;self.active=True;self.metadata={'releaseSha256':'b'*64}
         self.sources={'scripts/install.sh':PROPOSAL.read_bytes(),
+            'scripts/autosoft.sh':(ROOT/'scripts/autosoft.sh').read_bytes(),
+            'scripts/installation-status.py':(ROOT/'scripts/installation-status.py').read_bytes(),
             'scripts/lib.sh':(ROOT/'scripts/lib.sh').read_bytes(),
             'scripts/install-runtime-gate.sh':(ROOT/'scripts/install-runtime-gate.sh').read_bytes()}
         self.templates={};self.configs={};self.provenance={};self.fail=False
@@ -51,6 +53,9 @@ class State:
         self.records[str(p)]=raw;self.events.append(('write',str(p)))
         if self.fail_write and str(p).endswith(self.fail_write):raise W.FoundationUnavailable('lost-write-ack')
     def read(self,p,maximum=131072):return self.records[str(p)]
+    def protected(self,p):
+        W.require(p==W.HOST_COMMAND and self.exists(p))
+        return SimpleNamespace(st_mode=0o100755)
 
 class Harness:
     def __init__(self):
@@ -190,8 +195,11 @@ class MeasurementFixture:
         self.catalog=SimpleNamespace(**{key:tuple(value) for key,value in catalog.items()})
         self.held=SimpleNamespace(recheck=lambda:None,metadata={'releaseSha256':'b'*64},**{key:{name:('captured '+name).encode() for name in catalog[cat]}
             for key,cat in (('sources','SOURCES'),('templates','TEMPLATES'),('configs','CONFIGS'),('provenance','PROVENANCE'))})
+        for path in ('scripts/autosoft.sh','scripts/installation-status.py'):
+            self.held.sources[path]=(ROOT/path).read_bytes()
         for group in (self.held.sources,self.held.templates):
             for name,raw in group.items():self.state.records[str(self.root/name)]=raw
+        self.state.records[str(W.HOST_COMMAND)]=W.host_command(self.held)
         for group in (self.held.configs,self.held.provenance):
             for name,raw in group.items():self.state.records[str(self.root/'company-release'/name)]=raw
         def names(p):
@@ -209,16 +217,20 @@ class MeasurementFixture:
         self.put('/etc/autosoft/installation.intent.json',intent);self.put('/etc/autosoft/installation.json',final)
         self.put('/etc/autosoft/installation.storage-receipt.json',dict(final,creation_stage='new-luks-created',luks_uuid=luks))
         self.state.records['/srv/test-foundation/.autosoft-encrypted']=b''
-        self.put('/etc/docker/daemon.json',{'data-root':'/srv/test-foundation/docker','log-driver':'journald','runtimes':{'runsc':{}}})
+        runtime={'path':'/usr/local/bin/runsc','runtimeArgs':['--platform=systrap']}
+        self.put('/etc/docker/daemon.json',{'data-root':'/srv/test-foundation/docker','log-driver':'journald',
+            'live-restore':False,'runtimes':{'runsc':runtime}})
         self.state.records['/etc/containerd/config.toml']=b'root = "/srv/test-foundation/containerd"\n'
         for unit in ('docker.service','containerd.service'):
             self.state.records['/etc/systemd/system/'+unit+'.d/autosoft-storage.conf']=(f'[Unit]\nRequiresMountsFor=/srv/test-foundation\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\n[Service]\nExecStartPre=/bin/bash {self.root}/scripts/storage-guard.sh\n').encode()
+        self.state.records['/etc/systemd/system/docker.socket.d/autosoft-storage.conf']=b'[Unit]\nRequiresMountsFor=/srv/test-foundation\nRequires=var-log-journal.mount\nAfter=systemd-cryptsetup@autosoft\\x2ddata.service var-log-journal.mount\nConditionPathIsMountPoint=/srv/test-foundation\n'
         self.state.records['/etc/systemd/system/docker.service.d/autosoft-builds.conf']=b'[Unit]\nRequires=srv-test.mount\nAfter=srv-test.mount\n'
         self.state.records['/etc/autosoft/runtime-bootstrap.ready']=b'encrypted-runtime-bootstrap-v1\n'
         self.put('/etc/autosoft/runtime-installed.json',{'version':self.request['runscVersion'],'archive_sha512':self.request['runscSha512']})
         self.state.records['/srv/test-foundation/company/work/gvisor.tar.zstd']=self.archive
         self.state.records['/etc/systemd/journald.conf.d/autosoft.conf']=b'[Journal]\nMaxRetentionSec=7day\n'
-        self.state.records['/etc/fstab']=b'/dev/mapper/autosoft-data /srv/test-foundation xfs defaults,prjquota,nosuid,nodev 0 0\n'
+        self.state.records['/etc/crypttab']=b'autosoft-data /var/lib/test-foundation.luks /etc/autosoft/storage.key luks,nofail,headless=yes,tries=1\n'
+        self.state.records['/etc/fstab']=b'/dev/mapper/autosoft-data /srv/test-foundation xfs defaults,prjquota,nosuid,nodev,nofail,x-systemd.device-timeout=60s 0 0\n'
         self.responses={
             ('/usr/sbin/cryptsetup','luksUUID',self.request['backingFile']):(luks+'\n').encode(),
             ('/usr/sbin/cryptsetup','status','autosoft-data'):b'active\n type: LUKS2\n device: /dev/loop7\n',
@@ -226,7 +238,8 @@ class MeasurementFixture:
             ('/usr/bin/findmnt','-n','-o','TARGET,SOURCE,FSTYPE,OPTIONS','--target','/srv/test-foundation'):b'/srv/test-foundation /dev/mapper/autosoft-data xfs rw,nosuid,nodev,prjquota\n',
             ('/usr/bin/docker','info','--format','{{.DockerRootDir}}'):b'/srv/test-foundation/docker\n',
             ('/usr/bin/docker','info','--format','{{.LoggingDriver}}'):b'journald\n',
-            ('/usr/bin/docker','info','--format','{{json .Runtimes}}'):b'{"runsc":{}}\n',
+            ('/usr/bin/docker','info','--format','{{json .Runtimes}}'):W.canonical({'runc':{'path':'runc'},
+                'runsc':dict(runtime,status={'org.opencontainers.runtime-spec.features':'{}'})}),
             ('/usr/bin/systemd-escape','--path','--suffix=mount','/srv/test-foundation/runtime/builds'):b'srv-test.mount\n',
             ('/usr/bin/findmnt','-n','-o','TARGET,FSTYPE,OPTIONS','--target','/srv/test-foundation/runtime/builds'):b'/srv/test-foundation/runtime/builds tmpfs rw,nosuid,nodev,uid=10001,gid=10001,mode=700\n',
             ('/usr/bin/findmnt','-n','-o','SIZE','--bytes','--target','/srv/test-foundation/runtime/builds'):b'2147483648\n',
@@ -234,7 +247,7 @@ class MeasurementFixture:
             ('/usr/local/bin/runsc','--version'):b'runsc version 20261001.0\n',
             ('/usr/bin/python3','-I','-B','-c',W.RUNTIME_IDENTITY,'/srv/test-foundation/company/work/gvisor.tar.zstd',self.request['runscSha512']):b'{"runsc":"'+b'd'*64+b'","containerd-shim-runsc-v1":"'+b'e'*64+b'"}\n',
             ('/usr/sbin/swapon','--noheadings','--show'):b''}
-        for unit in ('docker.service','containerd.service'):self.responses[('/usr/bin/systemctl','is-active',unit)]=b'active\n'
+        for unit in ('docker.service','containerd.service','docker.socket'):self.responses[('/usr/bin/systemctl','is-active',unit)]=b'active\n'
         self.calls=[];self.runner=SimpleNamespace(run=self.run)
     def put(self,p,value):self.state.records[p]=W.canonical(value)
     def run(self,argv,timeout):self.calls.append(tuple(argv));return self.responses[tuple(argv)]
@@ -315,6 +328,42 @@ class FoundationTests(unittest.TestCase):
         h=Harness();result=h.execute();self.assertFalse(result['fullPlatformActivated'])
         self.assertEqual([e[1] for e in h.events if isinstance(e,tuple) and e[0]=='phase'],['packages','storage','prepare','activate'])
         self.assertTrue(next(iter(h.state.records)).endswith('intent.json'));self.assertIn('parent-close',h.events)
+    def test_existing_recovery_command_blocks_before_any_mutation(self):
+        h=Harness();h.state.records[str(W.HOST_COMMAND)]=b'preserve'
+        with self.assertRaises(W.FoundationUnavailable):h.execute()
+        self.assertEqual(h.state.records,{str(W.HOST_COMMAND):b'preserve'})
+        self.assertFalse(any(isinstance(e,tuple)and e[0]=='phase'for e in h.events))
+    def test_recovery_command_is_captured_before_storage_and_lost_write_is_not_replayed(self):
+        h=Harness();h.state.fail_write=str(W.HOST_COMMAND)
+        with self.assertRaises(W.FoundationUnavailable):h.execute()
+        self.assertEqual(h.state.records[str(W.HOST_COMMAND)],W.host_command(h.held))
+        self.assertEqual([e[1]for e in h.events if isinstance(e,tuple)and e[0]=='phase'],['packages'])
+        self.assertFalse(any(p.endswith('result.json')for p in h.state.records))
+    def test_invalid_offline_diagnostic_stops_before_packages_and_storage(self):
+        for invalid in ('missing','delimiter','oversize','marker','duplicate'):
+            h=Harness()
+            files=h.held.sources
+            if invalid=='missing':del files['scripts/installation-status.py']
+            elif invalid=='delimiter':files['scripts/installation-status.py']+=b'DOXENTRIQ_INSTALLATION_STATUS\necho refused\n'
+            elif invalid=='oversize':files['scripts/installation-status.py']+=b'#'*131072+b'\n'
+            elif invalid=='marker':files['scripts/autosoft.sh']=b'#!/bin/bash\n'
+            else:files['scripts/autosoft.sh']+=b'\n# DOXENTRIQ_OFFLINE_STATUS\n'
+            with self.subTest(invalid=invalid),self.assertRaises(W.FoundationUnavailable):h.execute()
+            self.assertFalse(h.state.records)
+            self.assertFalse(any(isinstance(e,tuple) and e[0]=='phase' for e in h.events))
+    def test_measured_command_includes_the_held_diagnostic(self):
+        f=MeasurementFixture()
+        f.held.sources['scripts/installation-status.py']+=b'# changed\n'
+        with self.assertRaises(W.FoundationUnavailable):f.measure()
+        self.assertFalse(f.calls)
+    def test_measurement_requires_the_exact_executable_host_copy(self):
+        for defect in ('missing','content','mode'):
+            f=MeasurementFixture()
+            if defect=='missing':del f.state.records[str(W.HOST_COMMAND)]
+            elif defect=='content':f.state.records[str(W.HOST_COMMAND)]+=b'changed'
+            else:f.state.protected=lambda p:SimpleNamespace(st_mode=0o100644)
+            with self.subTest(defect=defect),self.assertRaises(W.FoundationUnavailable):f.measure()
+            self.assertFalse(f.calls)
     def test_final_context_after_prepare_and_before_activation(self):
         h=Harness();h.execute();names=[e if isinstance(e,str) else e[:2] for e in h.events]
         self.assertLess(names.index(('phase','prepare')),names.index('final-enter'));self.assertLess(names.index('final-enter'),names.index(('phase','activate')))
@@ -435,10 +484,30 @@ class FoundationTests(unittest.TestCase):
         f=MeasurementFixture();result=f.measure();self.assertEqual(result['scope'],'FOUNDATION_ONLY')
         self.assertFalse(result['backupReady']);self.assertFalse(result['runtimePairInitialized']);self.assertEqual(len(result['runtimeBinaryPins']),2)
         self.assertIn(('/usr/bin/systemctl','is-active','docker.service'),f.calls)
+    def test_real_effect_parser_requires_complete_netgofer_layout(self):
+        names=W.RUNTIME_PRIMARY_FILES+W.RUNTIME_NETGOFER_SIDECAR_FILES
+        for omitted in (None,'gvisor-bin/gvisor-proc-umounter'):
+            f=MeasurementFixture();key=next(key for key in f.responses if W.RUNTIME_IDENTITY in key)
+            pins={name:'a'*64 for name in names if name!=omitted};f.responses[key]=json.dumps(pins).encode()
+            if omitted is None:self.assertEqual(f.measure()['runtimeBinaryPins'],pins)
+            else:
+                with self.assertRaises(W.FoundationUnavailable):f.measure()
+                self.assertNotIn(('/usr/local/bin/runsc','--version'),f.calls)
     def test_real_effect_parser_wrong_mount_and_daemon_root_denied(self):
         for field in ('TARGET,SOURCE,FSTYPE,OPTIONS','{{.DockerRootDir}}'):
             f=MeasurementFixture();key=next(key for key in f.responses if field in key);f.responses[key]=b'/var/lib/docker\n'
             with self.assertRaises(W.FoundationUnavailable):f.measure()
+    def test_runsc_name_is_insufficient_on_disk_and_in_the_daemon(self):
+        path='/etc/docker/daemon.json'
+        info=('/usr/bin/docker','info','--format','{{json .Runtimes}}')
+        for disk in (True,False):
+            for old,new in ((b'/usr/local/bin/runsc',b'/usr/bin/runc'),(b'--platform=systrap',b'--platform=kvm'),
+                            (b'"path":',b'"path":"invalid","path":'),(b'"runsc":',b'"other":')):
+                f=MeasurementFixture()
+                records,key=(f.state.records,path) if disk else (f.responses,info)
+                self.assertIn(old,records[key])
+                records[key]=records[key].replace(old,new)
+                with self.subTest(disk=disk,old=old),self.assertRaises(W.FoundationUnavailable):f.measure()
     def test_real_effect_parser_pending_or_legacy_identity_denied(self):
         for defect in ('pending','legacy','wrong-directory','boolean-schema'):
             f=MeasurementFixture()
@@ -453,6 +522,41 @@ class FoundationTests(unittest.TestCase):
     def test_real_effect_parser_preserved_storage_dropin_exact(self):
         f=MeasurementFixture();f.state.records['/etc/systemd/system/docker.service.d/autosoft-storage.conf']=b'build dependency overwrote guard'
         with self.assertRaises(W.FoundationUnavailable):f.measure()
+    def test_real_effect_parser_requires_both_exact_boot_records_despite_live_mount(self):
+        for path in ('/etc/fstab','/etc/crypttab'):
+            original=MeasurementFixture().state.records[path]
+            for changed in (None,b'# hidden '+original,original+original,original.replace(b'test-foundation',b'other'),
+                            b'#\x00'+original,original.replace(b'autosoft-data',b'other-name')):
+                with self.subTest(path=path,changed=changed):
+                    f=MeasurementFixture()
+                    if changed is None:del f.state.records[path]
+                    else:f.state.records[path]=changed
+                    with self.assertRaises(W.FoundationUnavailable):f.measure()
+    def test_real_effect_parser_rejects_missing_unattended_recovery_options(self):
+        for path,options in (('/etc/crypttab',(b',nofail',b',headless=yes',b',tries=1')),
+                             ('/etc/fstab',(b',nofail',b',x-systemd.device-timeout=60s'))):
+            for option in options:
+                with self.subTest(path=path,option=option):
+                    f=MeasurementFixture()
+                    f.state.records[path]=f.state.records[path].replace(option,b'')
+                    with self.assertRaises(W.FoundationUnavailable):f.measure()
+    def test_real_effect_parser_refuses_competing_mount_or_mapping_and_enabled_swap(self):
+        for path,line in (('/etc/crypttab',b'other /var/lib/test-foundation.luks none luks'),
+                          ('/etc/crypttab',b'autosoft-data /var/lib/other.luks none luks'),
+                          ('/etc/fstab',b'UUID=other /srv/test-foundation/ xfs defaults 0 0'),
+                          ('/etc/fstab',b'UUID=other //srv/test-foundation xfs defaults 0 0'),
+                          ('/etc/fstab',b'# hidden\vUUID=other /srv/test-foundation xfs defaults 0 0'),
+                          ('/etc/fstab',br'UUID=other /srv/\164est-foundation xfs defaults 0 0'),
+                          ('/etc/fstab',b'/dev/mapper/autosoft-data /other xfs defaults 0 0'),
+                          ('/etc/fstab',b'/dev/sda none swap defaults 0 0')):
+            with self.subTest(path=path,line=line):
+                f=MeasurementFixture();f.state.records[path]+=line+b'\n'
+                with self.assertRaises(W.FoundationUnavailable):f.measure()
+    def test_real_effect_parser_preserves_unrelated_boot_records(self):
+        f=MeasurementFixture()
+        f.state.records['/etc/crypttab']+=b'other /other.luks none luks\n'
+        f.state.records['/etc/fstab']+=b'# /dev/sda none swap defaults 0 0\nUUID=other /home xfs defaults 0 0'
+        self.assertEqual(f.measure()['status'],'effects-independently-confirmed')
     def test_real_effect_parser_runtime_archive_and_binary_pins_denied(self):
         for defect in ('archive','binary'):
             f=MeasurementFixture()
@@ -470,10 +574,10 @@ class FoundationTests(unittest.TestCase):
         for defect in ('extra','changed'):
             f=MeasurementFixture();name=str(f.root/('unsigned.py' if defect=='extra' else 'scripts/install.sh'));f.state.records[name]=b'ambient source'
             with self.assertRaises(W.FoundationUnavailable):f.measure()
-    def test_persisted_output_holds_exact62_leaves_and_fd_directory_inventory(self):
+    def test_persisted_output_holds_exact64_leaves_and_fd_directory_inventory(self):
         f=MeasurementFixture();files=OutputFiles(f)
         with W.persisted_output(f.held,f.root,f.catalog,files=files,clock=files.clock) as output:
-            self.assertEqual(len(output.expected),62);self.assertGreater(len(files.fds),67)
+            self.assertEqual(len(output.expected),64);self.assertGreater(len(files.fds),69)
             self.assertEqual(output.recheck(),W.inventory(output,f.root,f.held));self.assertTrue(files.names_fds)
             self.assertTrue(all(type(fd) is int and fd in files.fds for fd in files.names_fds))
         self.assertFalse(files.fds);self.assertEqual(set(files.closed),set(files.opened))

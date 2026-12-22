@@ -3,20 +3,47 @@
 No cryptographic authentication, package installation or host foundation is claimed here.
 """
 import copy,importlib.util,json,os,sys,unittest
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('engine_handoff_fixture',ROOT/'tests/test_company_engine_native.py');F=importlib.util.module_from_spec(spec);spec.loader.exec_module(F)
 W,H,E,C,V=F.W,F.H,F.E,F.C,F.V
+Q=F.load('engine_handoff_prerequisites',ROOT/'tests/test_company_prerequisite_phase.py')
 
 @unittest.skipUnless(sys.platform=='linux' and getattr(os,'geteuid',lambda:-1)()==0,'Linux root protected file fixtures')
 class HandoffTests(unittest.TestCase):
     @contextmanager
     def harness(self):
-        with F.NativeTests().mapped() as x:
+        with ExitStack() as stack:
+            prereq=Q.Tests();stack.callback(prereq.doCleanups);prereq.setUp()
+            case=prereq.case
+            self.assertEqual(case.request,V.F.request())
+            # Use one Rocky minor and the same os-release bytes for the prior
+            # no-op observation and the native package readback.
+            with patch.object(F,'fixture',return_value=F.fixture(version=case.fixture.value['platform']['versionId'])):
+                x=stack.enter_context(F.NativeTests().mapped())
+            (x.root/'usr/lib/os-release').write_bytes(case.fixture.fs.nodes['/usr/lib/os-release']['data'])
+            stack.enter_context(patch.object(W,'PREREQUISITE_INPUTS',case.metadata))
+            stack.enter_context(patch.object(W,'TRUSTED_CODE',{'company_prerequisite_runtime.py':{'sha256':case.backend}}))
             h=V.F.Harness();calls=[]
+            h.prereq=prereq
+            @contextmanager
+            def hold(arguments):
+                self.assertIs(arguments,prereq.arguments)
+                yield prereq.parent
+                prereq.parent.check()
+            prereq.parent_module.hold_parent=hold
+            def current(*args,station,platform_observer,**kwargs):
+                # Only the prerequisite files and clock are synthetic. Observe
+                # the platform through the engine fixture's held descriptors.
+                self.assertIs(station,x.station)
+                return Q.I.confirmed_current(*args,**kwargs,station=case.fixture.station,
+                    platform_observer=lambda _:platform_observer(station),clock=lambda:Q.T.F.NOW)
+            h.modules.update({'installer_parent.py':prereq.parent_module,'company_prerequisites.py':Q.P,
+                'company_prerequisite_runtime.py':Q.R,'company_prerequisite_inputs.py':SimpleNamespace(
+                    confirmed_record=Q.I.confirmed_record,confirmed_current=current,bind_phase=Q.I.bind_phase)})
             def run(argv,timeout):
                 if argv[0]=='/bin/bash':
                     phase=next(n for n in ('packages_v2','storage','prepare','activate') if argv[4].endswith('company_'+n+'_phase "$@"\n'))
@@ -27,13 +54,22 @@ class HandoffTests(unittest.TestCase):
             h.modules.update({'company_native_station.py':x.station,'company_host_package_runtime.py':H,'company_engine_packages.py':C,'company_engine_native.py':E,'company_engine_elf.py':F.ELF})
             h.runner=SimpleNamespace(run=run)
             with patch.object(W,'COMPANY_FINGERPRINT',V.F.FP),patch.object(W,'measure',h.measure),patch.object(W,'host_bindings',return_value=(x.p,x.t)):
-                def execute(verify=False):return W.Worker(h.modules,h.state,h.runner,output_guard=h.output_guard,host_catalogs={'engine':F.encoded(x.f.raw)}).run(V.F.request(),object(),verify=verify)
+                def execute(verify=False):return W.Worker(h.modules,h.state,h.runner,output_guard=h.output_guard,host_catalogs={'engine':F.encoded(x.f.raw)}).run(V.F.request(),prereq.arguments,verify=verify,worker_sha256=case.worker_sha)
                 yield x,h,calls,execute
+    def test_missing_prerequisites_refuse_before_evidence_or_package_effects(self):
+        with self.harness() as (x,h,calls,execute):
+            with patch.object(W,'PREREQUISITE_INPUTS',None),self.assertRaises(W.FoundationUnavailable):execute()
+            h.prereq.parent.files.pop(h.prereq.root+'/prerequisites.confirmed')
+            with self.assertRaisesRegex(ValueError,'Confirmed prerequisite record was not held'):execute()
+            self.assertEqual(h.state.events,[]);self.assertEqual(calls,[])
+            self.assertFalse(any(isinstance(row,tuple) and row[0]=='phase' for row in h.events))
     def test_company_execute_and_separate_verifier_use_exact_actual_readback(self):
         with self.harness() as (x,h,calls,execute):
             first=execute();self.assertEqual(first['schemaVersion'],2);self.assertEqual(first['hostPackages']['schemaVersion'],2);self.assertEqual(len(first['hostPackages']['installedExecutablePins']),8)
             phases=[row for row in h.events if isinstance(row,tuple) and row[0]=='phase'];self.assertEqual([row[1] for row in phases],['packages_v2','storage','prepare','activate']);self.assertEqual(len(phases[0][2]),23)
             self.assertIn('DOXENTRIQ_ENGINE_MANIFESTS=',phases[0][2][4]);self.assertLessEqual(len(phases[0][2][4].encode()),65536)
+            self.assertIn("DOXENTRIQ_NOOP_PREREQUISITE_ACTION='"+h.prereq.case.parent.action+"'",phases[0][2][4])
+            self.assertIn("DOXENTRIQ_NOOP_PREREQUISITE_OBSERVATION='"+h.prereq.outcome+"'",phases[0][2][4])
             self.assertEqual(execute(True),first);self.assertEqual(sum(argv[0]=='/usr/bin/rpm' for argv in calls),3)
             self.assertTrue(any(path.endswith('/verified') for path in h.state.records))
     def test_unknown_company_phase_keeps_intent_and_never_queries_or_retries(self):

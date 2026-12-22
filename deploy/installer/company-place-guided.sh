@@ -8,6 +8,9 @@ LC_ALL=C LANG=C TZ=UTC; export LC_ALL LANG TZ
 # @EMBED_INSTALL_LOCK@
 BP_RECEIPT='@BOOTSTRAP_RECEIPT_SHA256@'
 BP_BYTES=@BOOTSTRAP_TOTAL_BYTES@
+BP_FILE_COUNT=@BOOTSTRAP_FILE_COUNT@
+BP_HAS_PREREQUISITES=@BOOTSTRAP_HAS_PREREQUISITES@
+BP_VERSION=@BOOTSTRAP_PLACEMENT_VERSION@
 BP_BASE=/opt/autosoft-company
 BP_PHASE=preflight
 
@@ -50,21 +53,36 @@ _bp_source_file() {
 }
 
 _bp_inventory() {
-  local directory=$1 path name count=0
+  local directory=$1 path name child nested count=0 subdirectories=0
   [[ -d "$directory" && ! -L "$directory" ]] || _il_fail bootstrap_directory_required
   [[ $(stat -c '%u:%g:%a' -- "$directory") = 0:0:700 ]] || _il_fail bootstrap_directory_profile
   for path in "$directory"/* "$directory"/.[!.]* "$directory"/..?*; do
     [[ -e "$path" || -L "$path" ]] || continue
-    ((count+=1)); ((count<=11)) || _il_fail bootstrap_extra_member
     name=${path##*/}
+    if [[ "$name" = prerequisites && "$BP_HAS_PREREQUISITES" = true ]]; then
+      ((subdirectories+=1))
+      [[ -d "$path" && ! -L "$path" && $(stat -c '%u:%g:%a' -- "$path") = 0:0:700 ]] || _il_fail bootstrap_prerequisite_directory_profile
+      for child in "$path"/* "$path"/.[!.]* "$path"/..?*; do
+        [[ -e "$child" || -L "$child" ]] || continue
+        ((count+=1)); ((count<=BP_FILE_COUNT)) || _il_fail bootstrap_extra_member
+        nested="prerequisites/${child##*/}"
+        [[ "$nested" =~ ^prerequisites/[a-f0-9]{64}\.(profile|rpmdb)\.json$ && ${BP_SOURCE_FILES[$nested]+present} = present ]] || _il_fail bootstrap_unknown_prerequisite_member
+      done
+      continue
+    fi
+    ((count+=1)); ((count<=BP_FILE_COUNT)) || _il_fail bootstrap_extra_member
     [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || _il_fail bootstrap_unknown_member
     [[ ${BP_SOURCE_FILES[$name]+present} = present ]] || _il_fail bootstrap_unknown_member
   done
-  ((count==11)) || _il_fail bootstrap_missing_member
+  ((count==BP_FILE_COUNT)) || _il_fail bootstrap_missing_member
+  if [[ "$BP_HAS_PREREQUISITES" = true ]]; then ((subdirectories==1)) || _il_fail bootstrap_missing_prerequisite_directory; fi
 }
 
 _bp_source_recheck() {
   [[ $(_il_metadata "$BP_SOURCE") = "$BP_SOURCE_ID" ]] || _il_fail bootstrap_source_directory_changed
+  if [[ "$BP_HAS_PREREQUISITES" = true ]]; then
+    [[ $(_il_metadata "$BP_SOURCE/prerequisites") = "$BP_SOURCE_PREREQUISITES_ID" ]] || _il_fail bootstrap_source_prerequisite_directory_changed
+  fi
   _il_ancestors "$BP_SOURCE/placeholder"
 }
 
@@ -72,6 +90,9 @@ _bp_destination_recheck() {
   [[ $(_il_identity "$BP_BASE" directory) = "$BP_BASE_ID" && $(_il_fd_identity "$BP_BASE_FD" directory) = "$BP_BASE_ID" ]] || _il_fail bootstrap_destination_replaced
   if [[ -n ${BP_PACKAGE_FD:-} ]]; then
     [[ $(_il_identity "$BP_BASE/bootstrap" directory) = "$BP_PACKAGE_ID" && $(_il_fd_identity "$BP_PACKAGE_FD" directory) = "$BP_PACKAGE_ID" ]] || _il_fail bootstrap_package_directory_replaced
+  fi
+  if [[ -n ${BP_PREREQUISITES_FD:-} ]]; then
+    [[ $(_il_identity "$BP_BASE/bootstrap/prerequisites" directory) = "$BP_PREREQUISITES_ID" && $(_il_fd_identity "$BP_PREREQUISITES_FD" directory) = "$BP_PREREQUISITES_ID" ]] || _il_fail bootstrap_prerequisite_directory_replaced
   fi
 }
 
@@ -95,14 +116,14 @@ _bp_copy_file() {
   [[ $(_bp_file_identity "$source" "$size") = "$before" && $(_il_fd_identity "$descriptor" file) = "$before" ]] || _il_fail bootstrap_source_changed
   exec {descriptor}<&- || _il_fail bootstrap_source_close_unavailable
   _il_tool chmod 0400 -- "$target"
-  _il_tool sync -f -- "$target"; _il_tool sync -f -- "$BP_BASE/bootstrap"
+  _il_tool sync -f -- "$target"; _il_tool sync -f -- "${target%/*}"
   _bp_target_file "$name" "$size" "$digest"
   _bp_source_recheck
 }
 
 _bp_intent() {
-  printf -v BP_INTENT 'company-guided-placement-v1\nreceipt=%s\nsource=%s\n' "$BP_RECEIPT" "$BP_SOURCE"
-  printf -v BP_COMPLETE 'company-guided-placement-complete-v1\nreceipt=%s\nfiles=11\n' "$BP_RECEIPT"
+  printf -v BP_INTENT 'company-guided-placement-v%s\nreceipt=%s\nsource=%s\n' "$BP_VERSION" "$BP_RECEIPT" "$BP_SOURCE"
+  printf -v BP_COMPLETE 'company-guided-placement-complete-v%s\nreceipt=%s\nfiles=%s\n' "$BP_VERSION" "$BP_RECEIPT" "$BP_FILE_COUNT"
 }
 
 _bp_open_destination() {
@@ -114,6 +135,10 @@ _bp_open_destination() {
 _bp_open_package() {
   BP_PACKAGE_ID=$(_il_identity "$BP_BASE/bootstrap" directory)
   exec {BP_PACKAGE_FD}<"$BP_BASE/bootstrap" || _il_fail bootstrap_package_directory_open_unavailable
+  if [[ "$BP_HAS_PREREQUISITES" = true ]]; then
+    BP_PREREQUISITES_ID=$(_il_identity "$BP_BASE/bootstrap/prerequisites" directory)
+    exec {BP_PREREQUISITES_FD}<"$BP_BASE/bootstrap/prerequisites" || _il_fail bootstrap_prerequisite_directory_open_unavailable
+  fi
   _bp_destination_recheck
 }
 
@@ -157,6 +182,10 @@ company_place_guided_entry() {
   [[ "$BP_SOURCE" != "$BP_BASE" && "$BP_SOURCE" != "$BP_BASE/"* && "$BP_BASE" != "$BP_SOURCE/"* ]] || _il_fail bootstrap_source_destination_overlap
   [[ $(stat -c '%u:%g:%a' -- "$BP_SOURCE") = 0:0:700 && ! -L "$BP_SOURCE" ]] || _il_fail bootstrap_protected_delivery_required
   BP_SOURCE_ID=$(_il_metadata "$BP_SOURCE")
+  if [[ "$BP_HAS_PREREQUISITES" = true ]]; then
+    [[ -d "$BP_SOURCE/prerequisites" && ! -L "$BP_SOURCE/prerequisites" && $(stat -c '%u:%g:%a' -- "$BP_SOURCE/prerequisites") = 0:0:700 ]] || _il_fail bootstrap_source_prerequisite_directory_profile
+    BP_SOURCE_PREREQUISITES_ID=$(_il_metadata "$BP_SOURCE/prerequisites")
+  fi
   declare -gA BP_SOURCE_FILES=()
   _bp_files _bp_source_file
   _bp_inventory "$BP_SOURCE"; _bp_source_recheck; _bp_intent
@@ -165,6 +194,7 @@ company_place_guided_entry() {
     [[ -f "$BP_BASE/bootstrap-placement.complete" && ! -L "$BP_BASE/bootstrap-placement.complete" ]] || _il_fail 'Doxentriq placement is incomplete or belongs to earlier work. Preserve /opt/autosoft-company and ask IT to reconcile it.'
     _bp_open_package
     _bp_verified_destination
+    if [[ -n ${BP_PREREQUISITES_FD:-} ]]; then exec {BP_PREREQUISITES_FD}<&- || _il_fail bootstrap_prerequisite_directory_close_unavailable; fi
     exec {BP_PACKAGE_FD}<&- || _il_fail bootstrap_package_directory_close_unavailable
     exec {BP_BASE_FD}<&- || _il_fail bootstrap_destination_close_unavailable
     printf '%s\n' 'Existing Doxentriq delivery verified; no files were copied or replaced.'
@@ -179,7 +209,7 @@ company_place_guided_entry() {
   row=$(_il_tool df -PB1 -- /opt); row=${row##*$'\n'}
   read -r _ _ _ free _ _ <<< "$row"
   [[ "$free" =~ ^[0-9]+$ ]] && ((free>=BP_BYTES+8388608)) || _il_fail bootstrap_insufficient_free_space
-  trap 'status=$?; trap - EXIT; if [[ -n ${BP_PACKAGE_FD:-} ]]; then exec {BP_PACKAGE_FD}<&- || status=74; fi; if [[ -n ${BP_BASE_FD:-} ]]; then exec {BP_BASE_FD}<&- || status=74; fi; if ((status!=0)); then printf "Doxentriq placement stopped during %s. Keep /opt/autosoft-company and the original delivery for IT inspection. No retry or cleanup was attempted.\n" "$BP_PHASE" >&2; fi; exit "$status"' EXIT
+  trap 'status=$?; trap - EXIT; if [[ -n ${BP_PREREQUISITES_FD:-} ]]; then exec {BP_PREREQUISITES_FD}<&- || status=74; fi; if [[ -n ${BP_PACKAGE_FD:-} ]]; then exec {BP_PACKAGE_FD}<&- || status=74; fi; if [[ -n ${BP_BASE_FD:-} ]]; then exec {BP_BASE_FD}<&- || status=74; fi; if ((status!=0)); then printf "Doxentriq placement stopped during %s. Keep /opt/autosoft-company and the original delivery for IT inspection. No retry or cleanup was attempted.\n" "${BP_PHASE}" >&2; fi; exit "$status"' EXIT
   BP_PHASE=namespace
   _il_tool mkdir -m 0700 -- "$BP_BASE"
   _il_tool sync -f -- "$BP_BASE"; _il_tool sync -f -- /opt
@@ -191,6 +221,11 @@ company_place_guided_entry() {
     _il_tool mkdir -m 0700 -- "$BP_BASE/$name"
     _il_tool sync -f -- "$BP_BASE/$name"; _il_tool sync -f -- "$BP_BASE"
   done
+  if [[ "$BP_HAS_PREREQUISITES" = true ]]; then
+    _bp_destination_recheck
+    _il_tool mkdir -m 0700 -- "$BP_BASE/bootstrap/prerequisites"
+    _il_tool sync -f -- "$BP_BASE/bootstrap/prerequisites"; _il_tool sync -f -- "$BP_BASE/bootstrap"
+  fi
   BP_PHASE=copy
   _bp_open_package
   _bp_files _bp_copy_file
@@ -200,6 +235,7 @@ company_place_guided_entry() {
   _bp_destination_recheck
   _il_write "$BP_BASE/bootstrap-placement.complete" "$BP_COMPLETE"
   _bp_verified_destination
+  if [[ -n ${BP_PREREQUISITES_FD:-} ]]; then exec {BP_PREREQUISITES_FD}<&- || _il_fail bootstrap_prerequisite_directory_close_unavailable; fi
   exec {BP_PACKAGE_FD}<&- || _il_fail bootstrap_package_directory_close_unavailable
   exec {BP_BASE_FD}<&- || _il_fail bootstrap_destination_close_unavailable
   trap - EXIT

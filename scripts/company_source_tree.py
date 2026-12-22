@@ -383,12 +383,12 @@ def materialize_authenticated_company_source(held, *, verifier_module, bootstrap
             bootstrap_module=B,store_module=M,storage=storage,operation_id=operation_id,
             store_operation_id=store_operation_id,installation_request_sha256=installation_request_sha256)
         require(type(parent) is getattr(P,'HeldParent',None),'company_source_parent_type')
-        def bound():
+        def bound(*,force_host=True):
             live_source(V,held)
             require(parent.arguments.stage==STAGE and parent.arguments.request==installation_request_sha256
                     and parent.arguments.action==action,'company_source_parent_binding')
             prior_store(parent,P,prior,installation_request_sha256)
-            storage.check(); io.check(); live_source(V,held)
+            storage.check(force_host=force_host); io.check(); live_source(V,held)
         bound()
         for base in (request['sourceParent'],prior['request']['storeParent'],prior['root']):
             for ancestor in reversed((PurePosixPath(base),*PurePosixPath(base).parents)):
@@ -411,12 +411,20 @@ def materialize_authenticated_company_source(held, *, verifier_module, bootstrap
         intent_raw=canonical(intent); require(len(intent_raw)<=RECORD_MAX)
         bound(); io.create(root,'intent.json',intent_raw); bound()
         bound(); source=io.create(root,'source'); bound()
+        # Keep every descriptor, parent, source and storage check around each
+        # mutation. Only subprocess probes use SeedStorage's five-second
+        # sampling within a phase. Phase transitions always force a probe.
         for directory in plan['directories']:
             parent_path,_,name=directory.rpartition('/')
-            bound(); io.create(source+('/'+parent_path if parent_path else ''),name); bound()
+            bound(force_host=False)
+            io.create(source+('/'+parent_path if parent_path else ''),name)
+            bound(force_host=False)
+        bound()
         for name,raw in sorted(plan['files'].items()):
             parent_path,_,leaf=name.rpartition('/')
-            bound(); io.create(source+('/'+parent_path if parent_path else ''),leaf,raw); bound()
+            bound(force_host=False)
+            io.create(source+('/'+parent_path if parent_path else ''),leaf,raw)
+            bound(force_host=False)
         expected={source:[]}
         for name in (*plan['directories'],*plan['files']):
             parent_path,_,leaf=name.rpartition('/')
@@ -435,7 +443,9 @@ def materialize_authenticated_company_source(held, *, verifier_module, bootstrap
         bound(); io.create(root,'bytes-verified.json',raw); bound()
         io.inventory(root,['bytes-verified.json','intent.json','source'])
         for directory in sorted(expected,key=lambda p:(-p.count('/'),p)):
-            bound(); io.seal_directory(directory); bound()
+            bound(force_host=False)
+            io.seal_directory(directory)
+            bound(force_host=False)
         bound(); io.seal_directory(root); bound()
         io.inventory(request['sourceParent'],[request['releaseSha256']])
         require(backend.sync(io.rows[request['sourceParent']]['fd']) is None,'company_source_sync_unknown')

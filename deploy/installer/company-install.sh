@@ -7,14 +7,80 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
 LC_ALL=C LANG=C TZ=UTC; export LC_ALL LANG TZ
 # @EMBED_INSTALL_LOCK@
 
+company_prerequisite_limits() {
+  local soft hard after_soft after_hard
+  soft=$(builtin ulimit -S -n) || _il_fail prerequisite_nofile_read
+  hard=$(builtin ulimit -H -n) || _il_fail prerequisite_nofile_read
+  [[ "$soft" =~ ^[0-9]{1,15}$ && ( "$hard" = unlimited || "$hard" =~ ^[0-9]{1,15}$ ) ]] || _il_fail prerequisite_nofile_unsupported
+  if [[ "$hard" != unlimited ]]; then
+    ((10#$hard >= 4096 && 10#$soft <= 10#$hard)) || _il_fail prerequisite_nofile_hard_below_required
+  fi
+  # This builtin runs in the original Bash parent; never change the hard limit.
+  if ((10#$soft < 4096)); then
+    builtin ulimit -S -n 4096 || _il_fail prerequisite_nofile_raise
+    soft=4096
+  fi
+  after_soft=$(builtin ulimit -S -n) || _il_fail prerequisite_nofile_readback
+  after_hard=$(builtin ulimit -H -n) || _il_fail prerequisite_nofile_readback
+  [[ "$after_soft" = "$soft" && "$after_hard" = "$hard" ]] || _il_fail prerequisite_nofile_changed
+}
+
+company_capture_digest() {
+  local destination=$1 descriptor status restore_noclobber=false
+  shift
+  _il_path "$destination"; _il_ancestors "$destination"
+  [[ ! -e "$destination" && ! -L "$destination" ]] || _il_fail existing_prerequisite_observation
+  if [[ ! -o noclobber ]]; then set -o noclobber; restore_noclobber=true; fi
+  exec {descriptor}>"$destination" || _il_fail prerequisite_observation_open
+  if [[ "$restore_noclobber" = true ]]; then set +o noclobber; fi
+  # Invoke the lock API in the original parent, never in command substitution.
+  if "$@" >&"$descriptor"; then status=0; else status=$?; fi
+  [[ $(_il_identity "$destination" file) = "$(_il_fd_identity "$descriptor" file)" ]] || _il_fail prerequisite_observation_replaced
+  exec {descriptor}>&- || _il_fail prerequisite_observation_close
+  _il_tool sync -f -- "$destination" || _il_fail prerequisite_observation_sync
+  ((status==0)) || return "$status"
+  _il_read "$destination"
+  [[ "$IL_TEXT" =~ ^[a-f0-9]{64}$'\n'$ ]] || _il_fail malformed_prerequisite_observation
+}
+
+company_prerequisites_v2() {
+  local worker=$1 expected=$2 request=$3 request_sha=$4 action observations first
+  # No ambient package install can satisfy an authenticated no-op profile.
+  _il_tool test -x /usr/bin/python3 && _il_tool test -x /usr/bin/openssl || _il_fail supported_prerequisite_bootstrap_required
+  action=$(_il_tool /usr/bin/env -i PATH="$PATH" LC_ALL=C LANG=C HOME=/ TZ=UTC /usr/bin/python3 -I -B "$worker" --prerequisite-action --request "$request" --worker-sha "$expected")
+  [[ "$action" =~ ^[a-f0-9]{64}$ ]] || _il_fail invalid_prerequisite_action
+  observations="/opt/autosoft-company/bootstrap/prerequisites/observations-$IL_SESSION"
+  _il_ancestors "$observations"; _il_identity "${observations%/*}" directory >/dev/null
+  [[ ! -e "$observations" && ! -L "$observations" ]] || _il_fail existing_prerequisite_observations
+  _il_tool mkdir -m 0700 -- "$observations" || _il_fail prerequisite_observations_create
+  _il_tool sync -f -- "${observations%/*}" || _il_fail prerequisite_observations_sync
+  local parent=("$BASHPID" "$IL_DIR_FD" "$IL_LOCK_FD" "$IL_SESSION" "$request_sha" prerequisites "$action")
+  company_capture_digest "$observations/first" install_lock_stage "$IL_SESSION" prerequisites "$action" /usr/bin/env -i PATH="$PATH" LC_ALL=C LANG=C HOME=/ TZ=UTC /usr/bin/python3 -I -B "$worker" --prerequisite-readback --prerequisite-digest --request "$request" --worker-sha "$expected" --parent "${parent[@]}"
+  first=$IL_TEXT
+  company_capture_digest "$observations/second" install_lock_verify "$IL_SESSION" /usr/bin/python3 -I -B "$worker" --prerequisite-readback --prerequisite-digest --request "$request" --worker-sha "$expected" --parent "${parent[@]}"
+  [[ "$first" = "$IL_TEXT" ]] || _il_fail prerequisite_readbacks_differ
+  _il_read "$observations/first"; [[ "$first" = "$IL_TEXT" ]] || _il_fail prerequisite_first_changed
+  _il_tool sync -f -- "$observations" || _il_fail prerequisite_observations_sync
+  install_lock_confirm_stage "$IL_SESSION" prerequisites "$action" "${first%$'\n'}"
+}
+
 company_entry() {
   [[ $# = 2 && $1 = --foundation-only ]] || _il_fail 'full_install_pending_signed_source_and_native_pair'
   _il_root
   [[ @HOST_CATALOGS_AVAILABLE@ = true ]] || _il_fail authenticated_host_package_catalog_required
+  local prerequisite_inputs='@PREREQUISITE_INPUTS_AVAILABLE@'
   # Company DEB remains data-only; reject before admission/prerequisite effects.
   if [[ '@HOST_CATALOG_FAMILY@' = company-v2 ]]; then
     . /etc/os-release
     [[ "$ID" = rocky && ( "$VERSION_ID" = 9* || "$VERSION_ID" = 10* ) ]] || _il_fail company_package_platform_unqualified
+  fi
+  # With a measured baseline the producer selects the exact interpreter.
+  # Refuse a missing or incomplete standard library before opening a session.
+  if [[ "$prerequisite_inputs" = true ]]; then
+    _il_tool /usr/bin/env -i PATH="$PATH" LC_ALL=C LANG=C HOME=/ TZ=UTC \
+      /usr/bin/timeout --kill-after=2 10 /usr/bin/python3 -I -B -S -c \
+      'import sys,tomllib; sys.exit(0 if sys.version_info >= (3,11) and tomllib.loads("version=3")=={"version":3} else 1)' \
+      || _il_fail 'The required Python interpreter or TOML decoder is unavailable. Verify the approved prerequisite package set.'
   fi
   local request=$2 package worker expected actual request_sha action operation outcome entry status
   # Protected pre-admission reads use this process's descriptor namespace.
@@ -31,13 +97,16 @@ company_entry() {
   actual=$(sha256sum -- "$worker"); [[ ${actual%% *} = "$expected" ]] || _il_fail worker_hash
   _il_path "$request"; _il_ancestors "$request"; _il_identity "$request" file >/dev/null
   _il_read "$request"; request_sha=$(_il_hash "$IL_TEXT"); request_sha=${request_sha%% *}
+  if [[ "$prerequisite_inputs" = true ]]; then company_prerequisite_limits; fi
   # The namespace itself is the only fresh pre-lock effect, exclusive and fsynced.
   if [[ ! -e /etc/autosoft-install-admission && ! -L /etc/autosoft-install-admission ]]; then
     install_lock_initialize /etc/autosoft-install-admission
   fi
   install_lock_acquire /etc/autosoft-install-admission "$request_sha" 30
   trap 'status=$?; trap - EXIT; if [[ ${IL_ACTIVE:-} = true ]]; then install_lock_release || status=74; fi; exit "$status"' EXIT
-  if [[ ! -x /usr/bin/python3 || ! -x /usr/bin/openssl ]]; then
+  if [[ "$prerequisite_inputs" = true ]]; then
+    company_prerequisites_v2 "$worker" "$expected" "$request" "$request_sha"
+  elif [[ ! -x /usr/bin/python3 || ! -x /usr/bin/openssl ]]; then
     action=$(_il_hash "prerequisites-v1:$request_sha"); action=${action%% *}
     # Trusted fixed baseline only. Candidate code has not been opened or sourced.
     install_lock_stage "$IL_SESSION" prerequisites "$action" /usr/bin/env -i PATH="$PATH" LC_ALL=C LANG=C HOME=/ TZ=UTC /usr/bin/timeout --kill-after=15 600 /bin/bash --noprofile --norc -c '

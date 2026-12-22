@@ -14,10 +14,12 @@ with trusted_verifier.authenticated_deployment(...) as held:
         captured_install_path = tree.root / 'scripts/install.sh'
 ```
 
-The independent finite catalogs require 44 script leaves, ten deployment
-templates, five signed configurations and three raw provenance leaves. Scripts
-and templates retain their relative paths; configurations and provenance go
-under `company-release/`. The tree has exactly 62 files and five directories.
+The independent catalogs require 46 scripts, ten deployment templates, five
+signed configurations and three provenance files. Scripts and templates retain
+their relative paths. Configurations and provenance go under `company-release/`.
+The tree has exactly 64 files and five directories. Both the installed status
+command and certificate renewal load their helpers from the host's `scripts/`
+directory, so each helper must be present in the signed host catalog.
 There is no ambient directory copy, repository seed, candidate import or dispatch.
 The active held API is supplied by trusted code; accepting its interface cannot
 authenticate a counterfeit object supplied by an untrusted caller.
@@ -73,13 +75,11 @@ with original_verifier.authenticated_platform_source(...) as held:
 
 The company must separately authenticate the original verifier and backend. This
 route requires genuine private issuance in that verifier before reading source
-maps and throughout materialization. It independently matches the 44/10 catalogs,
-signed selected hashes and logical Git modes. It adds `platform-sources.json` to
-the five configurations and the separately declared `scripts/installation-status.py`
-from the signed platform manifest, producing exactly 64 files. The legacy
-44-file host catalog remains unchanged, and the existing aggregate limits are
-preserved. The temporary adapter retains the same original held source and
-expires on failure or exit; it never presents a schema3 capability.
+maps and throughout materialization. It independently matches the same 46 scripts
+and ten templates against the signed platform hashes and logical Git modes.
+It adds `platform-sources.json` to the five configurations, producing exactly
+65 files under the existing aggregate size limits. The temporary adapter
+retains the same original held source and expires on failure or exit.
 
 This foundation projection omits `platform-sources.tar.gz` and is not a complete
 schema4 bundle. Store and the original verifier retain the archive separately.

@@ -1,3 +1,7 @@
+export function visibleDirectoryDescription(description: string): string {
+  return description || 'Open this published application to learn more.';
+}
+
 export type PublicPortalApp = {
   id: string; name: string; description: string; kind: 'web' | 'api' | 'mcp'; access: 'public' | 'signin_required'; url: string;
 };

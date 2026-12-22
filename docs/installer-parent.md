@@ -1,12 +1,11 @@
 # Held installer parent evidence
 
-`installer_parent.py` is a separate read-only evidence core. It is not wired to
-the installer, runtime initializer, service startup or company pipelines. Its
+`installer_parent.py` supplies read-only evidence to installer callers. Its
 output has scope `HELD_INSTALLER_PARENT_EVIDENCE_ONLY` and always keeps
 `nativeAuthorized`, `effectsConfirmed` and `backupReady` false. Authenticating the
 company release, binding the caller and independently confirming effects remain
-separate integration work. A copied session string or successful inspection is
-not permission to initialize anything.
+the caller's responsibility. A copied session string or successful inspection
+cannot grant permission to initialize anything.
 
 The input is exactly seven explicit nonsecret argv fields: the original direct
 Bash parent PID, its admission-directory FD index, its admission-lock FD index,
@@ -17,12 +16,22 @@ UUIDs stay distinct from Bash session identifiers.
 
 The native backend requires Linux amd64, root credentials, the original direct
 parent, root-owned Bash executable metadata, unchanged boot/start identity,
-matching PID and mount namespaces, and an available live CLOEXEC pidfd. Its own
-pidfd has immutable fstat/flags/inode and exact kernel `Pid`/`NSpid` bindings,
-checked before and after use; the initial host profile refuses unknown/nested
-procfs PID views. Parent
-identity is sampled before and after pidfd acquisition and every checked use.
-Pidfd polling reports termination; it does not report effect completion.
+matching PID and mount namespaces, and an available live CLOEXEC pidfd. It checks
+the exact kernel `Pid`/`NSpid`, position, flags, mount ID and inode before and
+after use. The initial host profile refuses unknown or nested procfs PID views.
+Parent identity is sampled before and after pidfd acquisition and every checked
+use. Pidfd polling reports termination. Effect completion needs separate evidence.
+
+Some Linux kernels share one anonymous inode across unrelated descriptors, so
+its modification and change times can move while a pidfd stays live. Only the
+native backend can disregard those two timestamps, and only when both the
+anonymous inode filesystem magic (`0x09041934`) and the exact link target
+`anon_inode:[pidfd]` match. It binds that pair at acquisition and rechecks it
+around each subsequent pidfd fdinfo read using the held, validated procfs
+directory and the caller's own numeric PID and FD. Unavailable or changed
+evidence fails closed. Device, inode, mode, owner, group, link count and size
+must remain identical. All injected systems and other filesystems, including
+pidfs, require both timestamps to remain identical as well.
 [Linux pidfd documentation](https://man7.org/linux/man-pages/man2/pidfd_open.2.html)
 [Kernel pidfd fdinfo implementation](https://github.com/torvalds/linux/blob/v6.12/fs/pidfs.c)
 

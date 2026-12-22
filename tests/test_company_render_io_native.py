@@ -63,7 +63,7 @@ class Native(unittest.TestCase):
         images={name:image for name in ('caddy','mysql','redis','rabbitmq','registry','dependency_proxy')}
         manifest=dict(schemaVersion=1,templates={'node':dict(toolchainImage=image,runtimeImage='registry:5000/base/node@sha256:'+'a'*64)},
             scannerImage=image,serviceImages={name:image for name in ('mysql','redis','rabbitmq','registry','dependency-proxy')},
-            registry='registry:5000',dependencyProxy='http://dependency-proxy:3128',allowedPackageHosts=['registry.npmjs.org'])
+            registry='registry:5000',dependencyProxy='http://dependency-proxy:3128',allowedPackageHosts=['registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org'])
         catalog=dict(schemaVersion=1,pricesVerifiedAt=datetime.now(timezone.utc).isoformat(),models=[dict(qualified=True,tier='strong')])
         values={'config/installation.json':json.dumps(self.cfg),'config/images.lock.json':json.dumps(images),
             'config/runtime-manifest.json':json.dumps(manifest),'config/approved-mirrors.json':'[]','config/models.json':json.dumps(catalog),

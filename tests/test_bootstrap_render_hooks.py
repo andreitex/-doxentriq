@@ -108,6 +108,7 @@ class DataFixture:
     def __init__(self, root):
         self.root = root
         (root/'config').mkdir()
+        (root/'config/squid.conf').write_bytes((ROOT/'deploy/config/squid.conf').read_bytes())
         (root/'secrets/platform').mkdir(parents=True)
         self.key = root/'secrets/platform/secret-key'
         self.key.write_text(base64.b64encode(b'X'*32).decode())
@@ -124,7 +125,7 @@ class DataFixture:
                 ('mysql','mysql'),('redis','redis'),('rabbitmq','rabbitmq'),
                 ('registry','registry'),('dependency-proxy','dependency_proxy'))},
             registry='registry:5000', dependencyProxy='http://dependency-proxy:3128',
-            allowedPackageHosts=['registry.npmjs.org'])
+            allowedPackageHosts=['registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org'])
         self.models = dict(schemaVersion=1, pricesVerifiedAt=datetime.now(timezone.utc).isoformat(),
                            models=[dict(qualified=True, tier='strong')])
         self.configuration = dict(company_public_fingerprint='b'*64, installation_id='fixture-only')
@@ -197,6 +198,30 @@ class VerificationTests(unittest.TestCase):
                 change(); self.f.save()
                 with self.assertRaises(ValueError): B.verify_data(self.data, command=self.command)
                 self.assertFalse(self.calls)
+
+    def test_proxy_policy_must_match_before_tls(self):
+        hosts = self.f.manifest.pop('allowedPackageHosts')
+        self.f.save()
+        with self.assertRaisesRegex(ValueError, 'package hosts'):
+            B.verify_data(self.data, command=self.command)
+        for value in (None, {}, [], hosts[:1], hosts + hosts[:1], hosts[:2] + hosts[:1],
+                      [hosts[0], hosts[1], []], dict.fromkeys(hosts)):
+            self.f.manifest['allowedPackageHosts'] = value
+            self.f.save()
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'package hosts'):
+                B.verify_data(self.data, command=self.command)
+        self.f.manifest['allowedPackageHosts'] = list(reversed(hosts))
+        self.f.save()
+        cfg = self.data/'config/squid.conf'
+        raw = cfg.read_bytes()
+        for change in (b'dstdomain -n ', b'allow connect ssl_ports '):
+            cfg.write_bytes(raw.replace(change, change.split()[0] + b' '))
+            with self.assertRaisesRegex(ValueError, 'proxy configuration'):
+                captured().verify_data(self.data, command=self.command)
+        self.assertFalse(self.calls)
+        cfg.write_bytes(raw)
+        B.verify_data(self.data, command=self.command)
+        self.assertEqual(len(self.calls), 26)
 
     def test_secret_modes_and_key_length_still_block(self):
         self.f.mode = 0o640

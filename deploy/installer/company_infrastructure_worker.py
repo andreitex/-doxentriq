@@ -60,12 +60,17 @@ def quiet_units(Q,command,*,quota_check=None):
         if unit.endswith('.service'):Q.require(state['MainPID']==state['ControlPID']=='0' and state['ControlGroup']=='')
 
 
-def active_storage_check(Q,storage,commands,*,quota_check=None):
+def active_storage_check(Q,storage,commands,*,quota_check=None,public_check=None):
     """Preserve all original fresh controls except the now-authorized engine."""
     Q.require(storage.fresh is False and not os.path.lexists(storage.host+'/installation.complete'))
-    for name in storage.startup.L.BROKER_DIRECTORIES:
-        if name not in ('repository','builds'):
-            Q.require(storage.files.names(storage.data+'/runtime/'+name,0)==[])
+    if public_check is None:
+        for name in storage.startup.L.BROKER_DIRECTORIES:
+            if name not in ('repository','builds'):
+                Q.require(storage.files.names(storage.data+'/runtime/'+name,0)==[])
+    else:
+        # Only the company public-stage worker supplies a held current input
+        # guard; the request cannot select or replace this collaborator.
+        Q.require(callable(public_check));public_check()
     quiet_units(Q,commands.text,quota_check=quota_check)
     storage.check()
 
@@ -126,7 +131,7 @@ def render_predecessor(modules,parent,request,request_raw,worker_sha256,previous
     directory='/opt/autosoft-company/evidence/'+request['operationId']+'/'+RW.STAGE
     manifest_raw=S.read_protected(directory+'/outputs.json',131072)
     manifest=decode(Q,manifest_raw)
-    expected_action=RW.action(Q,request_raw,worker_sha256)
+    expected_action=RW.action_for_request(modules,request,request_raw,worker_sha256)
     intended=Q.canonical(dict(requestSha256=Q.sha(request_raw),actionSha256=expected_action,
         session=parent.arguments.session,workerSha256=worker_sha256))
     raw=Q.canonical(dict(scope='NATIVE_RENDER_STAGE_ONLY',requestSha256=Q.sha(request_raw),actionSha256=expected_action,
@@ -230,7 +235,7 @@ def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_a
                 previous=(RW.predecessor if execute else modules['infrastructure_predecessor'].reconstruct)(
                     modules,controller,collaborators,auth,request,request_raw,worker_sha256,parent)
                 manifest,render_raw,render_records=render_predecessor(modules,parent,request,request_raw,worker_sha256,previous)
-                RW.confirmed(P,parent,RW.STAGE,RW.action(Q,request_raw,worker_sha256),Q.sha(render_raw))
+                RW.confirmed(P,parent,RW.STAGE,RW.action_for_request(modules,request,request_raw,worker_sha256),Q.sha(render_raw))
             with V.authenticated_platform_source(request['bundleRoot'],request['keyPath'],auth['fingerprint'],
                     expected_architecture='x86_64',source_root=request['sourceRoot'],files=collaborators['files'],
                     crypto=collaborators['crypto'],owner_uid=0,owner_gid=0) as held:
@@ -265,7 +270,8 @@ def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_a
                                 # any SELinux/data effects, then close it permanently.
                                 io=modules['render_io'].RenderIO(data,request['sourceRoot'],held.files,cfg,
                                     check_authority=authority,process_factory=lambda value:modules['render_commands'].NativeCommands(value,request['operationId']),
-                                    readonly=True,expected=manifest)
+                                    readonly=True,expected=manifest,
+                                    acme_verifier=lambda current:modules['acme_render'].verify_public_pair(modules,current))
                                 try:
                                     def source_verifier(_data,_cfg):Q.require(_cfg==cfg);authority()
                                     modules['render_verify'].verify(B,io,source_verifier=source_verifier)
@@ -298,7 +304,7 @@ def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_a
                     modules,controller,collaborators,auth,request,request_raw,worker_sha256,parent)==previous)
                 now_manifest,now_raw,_=render_predecessor(modules,parent,request,request_raw,worker_sha256,previous)
                 Q.require(now_manifest==manifest and now_raw==render_raw)
-                RW.confirmed(P,parent,RW.STAGE,RW.action(Q,request_raw,worker_sha256),Q.sha(render_raw));parent.check()
+                RW.confirmed(P,parent,RW.STAGE,RW.action_for_request(modules,request,request_raw,worker_sha256),Q.sha(render_raw));parent.check()
         S.require_released(collaborators)
     S.require_released(collaborators)
     if planning:print('private-infrastructure-prerequisites-verified');return

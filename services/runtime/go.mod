@@ -1,6 +1,6 @@
 module autosoft/runtime
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/go-sql-driver/mysql v1.10.1
@@ -11,7 +11,7 @@ require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/docker/cli v29.9.0+incompatible // indirect
 	github.com/docker/docker-credential-helpers v0.9.10 // indirect
-	github.com/klauspost/compress v1.20.1 // indirect
+	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/sirupsen/logrus v1.10.2 // indirect

@@ -9,8 +9,14 @@ const config = { bootstrapPassword: 'synthetic-bootstrap-value', provisionerSecr
 const ownerSubject = '11111111-1111-4111-8111-111111111111';
 const helper = fileURLToPath(new URL('./keycloak-provision.mjs', import.meta.url));
 const json = value => new Response(JSON.stringify(value), { status: 200 });
+const provisionerId = '22222222-2222-4222-8222-222222222222';
+const readerId = '33333333-3333-4333-8333-333333333333';
+const expectedScopes = ['basic', 'roles', 'kc-admin-api'];
+const assignments = [...expectedScopes].reverse().map((name, i) => ({
+  id: '00000000-0000-4000-8000-00000000000' + i, name, protocol: 'openid-connect',
+}));
 
-function fixture({ create = false, failure } = {}) {
+function fixture({ create = false, failure, listed = assignments } = {}) {
   const requests = [], output = [];
   let exists = !create;
   const fetchImpl = async (url, options) => {
@@ -24,8 +30,11 @@ function fixture({ create = false, failure } = {}) {
     if (path.endsWith('/token')) return json({ access_token: 'synthetic-token-value' });
     if (path === '/admin/realms/master/clients') {
       if (method === 'POST') { exists = true; return new Response(null, { status: 201 }); }
-      return json(exists ? [{ id: 'provisioner' }] : []);
+      return json(exists ? [{ id: provisionerId, clientId: 'autosoft-provisioner' }] : []);
     }
+    if (path === '/admin/realms/master/clients/' + provisionerId + '/default-client-scopes') return json(listed);
+    const detail = assignments.find(row => path === '/admin/realms/master/client-scopes/' + row.id);
+    if (detail) return json(detail);
     if (path.endsWith('/service-account-user')) return json({ id: 'service-user' });
     if (path.endsWith('/roles/create-realm')) return json({ id: 'create-role', name: 'create-realm' });
     if (path.endsWith('/role-mappings/realm')) return new Response(null, { status: 204 });
@@ -38,7 +47,8 @@ test('fresh provisioner accepts empty 201 without content-length and protects ev
   const f = fixture({ create: true });
   await runProvisioning(config, f.options);
   assert.equal(f.requests.filter(r => r.url.endsWith('/clients') && r.options.method === 'POST').length, 1);
-  assert.equal(f.requests.length, 8);
+  assert.deepEqual(JSON.parse(f.requests.find(r => r.url.endsWith('/clients')).options.body).defaultClientScopes, expectedScopes);
+  assert.equal(f.requests.length, 9);
   assert.deepEqual(f.output, ['Scoped app realm provisioner configured.']);
   assert.ok(!JSON.stringify(f.output).includes(config.provisionerSecret));
 });
@@ -46,8 +56,84 @@ test('fresh provisioner accepts empty 201 without content-length and protects ev
 test('existing provisioner is reused without client creation or credential replacement', async () => {
   const f = fixture();
   await runProvisioning(config, f.options);
-  assert.equal(f.requests.length, 6);
+  assert.equal(f.requests.length, 7);
   assert.equal(f.requests.filter(r => r.url.endsWith('/clients') && r.options.method === 'POST').length, 0);
+});
+
+test('provisioner looks up only abbreviated assignments before granting any roles', async () => {
+  const [{ id, name }, ...other] = assignments;
+  const f = fixture({ listed: [{ id, name }, ...other] });
+  await runProvisioning(config, f.options);
+  const lookups = f.requests.filter(r => r.url.includes('/client-scopes/'));
+  assert.equal(lookups.length, 1);
+  assert.equal(lookups[0].url, 'https://keycloak:8443/admin/realms/master/client-scopes/' + id);
+  assert.equal(lookups[0].options.method ?? 'GET', 'GET');
+  assert.equal(lookups[0].options.headers.authorization, 'Bearer synthetic-token-value');
+  assert.ok(f.requests.indexOf(lookups[0]) < f.requests.findIndex(r => r.url.endsWith('/role-mappings/realm')));
+});
+
+test('invalid scope IDs and explicit non-OIDC protocols never trigger lookups or grants', async () => {
+  for (const invalid of [{ id: '../clients' }, { protocol: null }, { protocol: 'saml' }, { protocol: '' }]) {
+    const listed = assignments.map(({ id, name }) => ({ id, name }));
+    Object.assign(listed.at(-1), invalid);
+    const f = fixture({ listed });
+    await assert.rejects(runProvisioning(config, f.options), /client scope policy/);
+    assert.ok(f.requests.at(-1).url.endsWith('/default-client-scopes'));
+    assert.equal(f.output.length, 0);
+  }
+});
+
+test('existing provisioner missing admin scope is refused before role assignment without repairing it', async () => {
+  const f = fixture(), original = f.options.fetchImpl;
+  f.options.fetchImpl = async (url, options) => {
+    const response = await original(url, options);
+    return url.endsWith('/default-client-scopes') ? json(assignments.slice(1)) : response;
+  };
+  await assert.rejects(runProvisioning(config, f.options), /client scope policy/);
+  assert.ok(f.requests.every(r => !r.options.method || r.url.endsWith('/token')));
+  assert.deepEqual(f.output, []);
+});
+
+for (const fresh of [true, false]) test(fresh ? 'directory reader creation uses exact verified service defaults'
+  : 'directory reader scope drift refuses role mapping and client changes', async () => {
+  const f = fixture(), original = f.options.fetchImpl;
+  const realm = '/admin/realms/platform', writes = [];
+  let reader = fresh ? null : { id: readerId, clientId: 'platform-directory-reader', enabled: true,
+    serviceAccountsEnabled: true, attributes: { 'autosoft.directory-reader': '1' } };
+  const roles = ['view-users', 'view-realm', 'view-identity-providers'].map(name => ({ name, clientRole: true, containerId: 'management' }));
+  f.options.fetchImpl = async (url, options) => {
+    const { pathname, search } = new URL(url);
+    if (!pathname.startsWith(realm + '/')) return original(url, options);
+    const path = pathname.slice(realm.length);
+    if (options.method) writes.push(path);
+    if (path === '/clients' && options.method === 'POST') {
+      reader = { id: readerId, ...JSON.parse(options.body) };
+      return new Response(null, { status: 201 });
+    }
+    if (path === '/clients' && search === '?clientId=platform-directory-reader') return json(reader ? [reader] : []);
+    if (path === '/clients/' + readerId) return json(reader);
+    if (path === '/clients/' + readerId + '/default-client-scopes') return json(fresh ? assignments : assignments.slice(1));
+    if (path.endsWith('/service-account-user')) return json({ id: 'reader-account' });
+    if (path === '/clients' && search === '?clientId=realm-management') return json([{ id: 'management' }]);
+    if (path.endsWith('/role-mappings')) return json({});
+    if (path.startsWith('/clients/management/roles/')) return json(roles.find(row => path.endsWith('/' + row.name)));
+    if (path.endsWith('/clients/management')) {
+      if (options.method === 'POST') return new Response(null, { status: 204 });
+      return json(path.includes('/scope-mappings/') ? [] : roles);
+    }
+    if (path === '/users/profile' || path === '/identity-provider/instances') return json([]);
+    assert.fail('Unexpected reader fixture request');
+  };
+  const input = { ...config, directoryReaderSecret: 'synthetic-reader-credential-value' };
+  if (fresh) {
+    await runProvisioning(input, f.options);
+    assert.deepEqual(reader.defaultClientScopes, expectedScopes);
+    assert.equal(f.output.length, 1);
+  } else {
+    await assert.rejects(runProvisioning(input, f.options), /client scope policy/);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(f.output, []);
+  }
 });
 
 test('uncertain client creation stops once and does not repeat or report success', async () => {

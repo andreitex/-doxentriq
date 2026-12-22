@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createPool } from 'mysql2/promise';
-import { MysqlStore } from '../src/store.ts';
+import { enqueue, event, MysqlStore } from '../src/store.ts';
 import { BudgetManager, budgetSummary } from '../src/budget.ts';
 import { authorityMonth, type SpendingAuthority } from '../src/spending-authority.ts';
 
@@ -12,7 +12,7 @@ test('two actual MySQL workers serialize one shared allowance; restart preserves
   assert.match(connection.database, /^autosoft_budget_fixture_[a-f0-9]{16}$/);
   assert.match(connection.user, /^budget_[a-f0-9]{12}$/);
   assert.equal(connection.ssl.rejectUnauthorized, true); assert.equal(connection.ssl.verifyIdentity, true);
-  const open = () => new MysqlStore(createPool({ ...connection, connectionLimit: 2 }));
+  const open = () => new MysqlStore(createPool({ ...connection, connectionLimit: 2 }), 'oidc');
   const first = open(), second = open(); let reopened: MysqlStore | undefined;
   try {
     await first.initialize(); await second.initialize();
@@ -28,5 +28,33 @@ test('two actual MySQL workers serialize one shared allowance; restart preserves
     assert.equal(summary.monthlyLimitUsd, 30); assert.equal(summary.reservedUsd, 20); assert.equal(summary.remainingUsd, 7.104872);
     await assert.rejects(c.hooks('one').reserve(8), /spending limit/);
     await assert.rejects(new BudgetManager(reopened, 1, 100).hooks('one').reserve(1), /missing or changed/);
+
+    // Fail an actual event INSERT after the earlier records and outbox writes.
+    // The test only ever uses the dedicated randomly named fixture above.
+    const before = await reopened.read(s => s.nextEventId);
+    await assert.rejects(first.transaction(s => {
+      const job = s.jobs['atomic'] = { ...s.jobs.one!, id: 'atomic' };
+      enqueue(s, job.id);
+      const progress = event(s, job, 'queued', 'Interrupted transaction');
+      s.events.push({ ...progress }); // duplicate the new primary key
+    }), { code: 'ER_DUP_ENTRY' });
+    const after = await second.read(s => ({
+      job: s.jobs['atomic'], pending: Object.values(s.outbox).filter(row => row.jobId === 'atomic'),
+      events: s.events.filter(row => row.jobId === 'atomic'), next: s.nextEventId
+    }));
+    assert.deepEqual(after, { job: undefined, pending: [], events: [], next: before });
+
+    // Independent workers recovering the same job must agree on one pending
+    // dispatch. Both recorded progress events should replay in commit order.
+    await Promise.all([first, second].map(worker => worker.transaction(s => {
+      const job = s.jobs['atomic'] ??= { ...s.jobs.one!, id: 'atomic' };
+      enqueue(s, job.id);
+      event(s, job, 'queued', 'Recovered job');
+    })));
+    const durable = await reopened.read(s => ({
+      pending: Object.values(s.outbox).filter(row => row.jobId === 'atomic' && !row.publishedAt).length,
+      ids: s.events.filter(row => row.jobId === 'atomic').map(row => row.id), next: s.nextEventId
+    }));
+    assert.deepEqual(durable, { pending: 1, ids: [before, before + 1], next: before + 2 });
   } finally { await Promise.allSettled([first.close(), second.close(), reopened?.close()]); }
 });

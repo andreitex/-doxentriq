@@ -128,7 +128,7 @@ class NativeDeploymentProducerTests(unittest.TestCase):
             self.assertEqual(payload['files'][name], dict(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest()))
         sources = json.loads((case / 'company-sources.json').read_bytes())['files']
         deployment = json.loads((case / 'company-deployment.json').read_bytes())['files']
-        self.assertEqual((len(sources), len(deployment)), (44, 10))
+        self.assertEqual((len(sources), len(deployment)), (46, 10))
         for row in sources + deployment:
             raw = (ROOT / row['path']).read_bytes()
             self.assertEqual((row['bytes'], row['sha256']), (len(raw), hashlib.sha256(raw).hexdigest()))

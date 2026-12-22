@@ -53,6 +53,17 @@ jobs:
           python3 -I -B scripts/public-release-export.test.py
           python3 -I -B scripts/test-seed-backend-history.py
           python3 -I -B tests/test_company_seed_backend.py
+          python3 -I -B tests/test_company_prerequisites.py
+          python3 -I -B tests/test_company_prerequisite_runtime.py
+          python3 -I -B tests/test_company_prerequisite_packaging.py
+          python3 -I -B tests/test_company_prerequisite_inputs.py
+          python3 -I -B tests/test_company_prerequisite_parent.py PortableTests
+          python3 -I -B tests/test_company_prerequisite_limits.py PortableTests
+          python3 -I -B tests/test_company_prerequisite_phase.py Tests
+          python3 -I -B tests/test_company_guided_prerequisites.py PortableTests
+          python3 -I -B tests/test_company_runtime_bootstrap.py ContractTests
+          python3 -I -B tests/test_runtime_archive_gate.py PortableTests
+          python3 -I -B tests/test_company_runtime_artifact.py ContractTests ProducerTests
       - name: Check tracked publication candidates
         run: python3 -I -B scripts/public-release-check.py --tracked-only
 
@@ -68,6 +79,12 @@ jobs:
           persist-credentials: false
       - name: Check exact native stat semantics before installer tests
         run: python3 -I -B scripts/check-native-stat.py
+      - name: Install the archive decoder required by Linux fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zstd
+          test -x /usr/bin/zstd
+          /usr/bin/zstd --version
       - name: Check quota readiness, Unix sockets and shutdown draining
         run: |
           sudo python3 -I -B scripts/test-quota-startup.py
@@ -102,22 +119,36 @@ jobs:
           export AUTOSOFT_TEST_ARTIFACT_ROOT
           python3 -I -B tests/test_company_cli_executed_record_store.py
           python3 -I -B tests/test_company_retention_records.py
+          python3 -I -B tests/test_company_source_tree.py
+          python3 -I -B tests/test_company_retention_effects.py
+          python3 -I -B tests/test_installer_materialize.py
           python3 -I -B tests/test_company_configuration.py
           python3 -I -B tests/test_company_foundation.py
           python3 -I -B tests/test_company_engine_elf.py
+          python3 -I -B tools/engine-rpm/test_producer.py
+          python3 -I -B tools/engine-rpm/test_build.py
+          python3 -I -B tools/engine-rpm/test_verify.py
           python3 -I -B tests/test_company_release_producer.py
           sudo python3 -I -B tests/test_company_configuration_native.py
+          sudo python3 -I -B tests/test_company_runtime_bootstrap.py NativePhaseTests
       - name: Check captured identity and source execution dependencies
         run: |
           AUTOSOFT_TEST_ARTIFACT_ROOT="$(mktemp -d "${RUNNER_TEMP}/doxentriq-source-controls.XXXXXX")"
           export AUTOSOFT_TEST_ARTIFACT_ROOT
           python3 -I -B scripts/test-identity.py
           python3 -I -B tests/test_bootstrap_render_hooks.py
+          python3 -I -B tests/test_bootstrap_systemd_preservation.py
+          python3 -I -B tests/test_runtime_archive_gate.py NativeDecoderTests
+          sudo python3 -I -B tests/test_company_runtime_artifact.py NativeCaptureTests NativeIntegrationTests NativePhaseTests
           python3 -I -B tests/test_company_render_commands.py
           python3 -I -B tests/test_company_render_package.py
           python3 -I -B tests/test_identity_provisioning.py
           python3 -I -B tests/test_company_captured_loader.py
           python3 -I -B tests/test_company_full_package.py
+          python3 -I -B tests/test_company_delivery_compression.py
+          for suite in authority commands io lifecycle profile render renewal storage tools; do
+            python3 -I -B "tests/test_company_acme_${suite}.py"
+          done
           python3 -I -B tests/test_platform_foundation_materialize.py
           python3 -I -B tests/test_company_full_cli_package.py
           python3 -I -B tests/test_company_authenticated_cli_inputs.py
@@ -175,6 +206,59 @@ jobs:
           sudo env DOXENTRIQ_NATIVE_TEST_ROOT="$DOXENTRIQ_NATIVE_TEST_ROOT" \
             python3 -I -B tests/test_storage_fault_harness.py
           sudo python3 -I -B tests/test_storage_recovery_entry.py
+          python3 -I -B tests/test_storage_guard.py
+          python3 -I -B scripts/test-install-runtime-gate.py
+          /bin/bash -np scripts/owner-prerequisites.sh
+          python3 -I -B tests/test_owner_prerequisites.py
+          python3 -I -B tests/test_owner_source.py
+          python3 -I -B tests/test_owner_engine.py
+          /bin/bash -np scripts/owner-engine-activate.sh
+          sudo python3 -I -B tests/test_owner_engine_files.py
+          python3 -I -B tests/test_owner_engine_pack.py
+          python3 -I -B tests/test_owner_tool_image.py
+          python3 -I -B tests/test_owner_engine_activation.py
+          python3 -I -B tests/test_owner_engine_install.py
+          python3 -I -B tests/test_owner_engine_recovery.py
+          python3 -I -B tests/test_owner_tool_check.py
+          python3 -I -B tests/test_owner_platform.py
+          python3 -I -B tests/test_owner_stack.py
+          python3 -I -B tests/test_owner_core_render.py
+          sudo python3 -I -B tests/test_owner_certificates.py
+          python3 -I -B tests/test_owner_service_inputs.py
+          python3 -I -B tests/test_owner_projection_inputs.py
+          sudo python3 -I -B tests/test_owner_projection.py
+          sudo python3 -I -B tests/test_owner_data.py
+          sudo python3 -I -B tests/test_owner_services.py
+          python3 -I -B tests/test_owner_redis_acl.py
+          sudo python3 -I -B tests/test_owner_service_runtime.py
+          sudo python3 -I -B tests/test_owner_service_health.py
+          sudo python3 -I -B tests/test_owner_service_security.py
+          sudo python3 -I -B tests/test_owner_service_installation.py
+          sudo python3 -I -B tests/test_owner_broker.py
+          python3 -I -B tests/test_owner_registry.py
+          sudo python3 -I -B tests/test_owner_registry_storage.py
+          sudo python3 -I -B tests/test_owner_mirror_source.py
+          python3 -I -B tests/test_owner_mirror.py
+          python3 -I -B tests/test_owner_inputs.py
+          sudo python3 -I -B tests/test_owner_vault.py
+          python3 -I -B tests/test_resolve_images.py
+          python3 -I -B tests/test_release_image_scan.py
+          /bin/bash -np scripts/build-company-release.sh
+          python3 -I -B tests/test_owner_images.py
+          python3 -I -B scripts/test-recovery-archive.py
+          python3 -B scripts/test-recovery-chain.py
+          /bin/bash -np scripts/prepare-vm.sh
+          /bin/bash -np scripts/setup-vm.sh
+          sudo python3 -I -B tests/test_setup_vm.py
+          python3 -I -B tests/test_prepare_vm.py
+          python3 -I -B scripts/test-owner-storage-report.py
+          /bin/bash -np scripts/verify-bootstrap.sh
+          sudo unshare --mount --propagation private --net -- /bin/bash -euc '
+            mount -t tmpfs -o size=64m,mode=755,nosuid,nodev tmpfs /run
+            AUTOSOFT_TEST_ARTIFACT_ROOT=/run /usr/bin/python3 -I -B scripts/test-recovery-catalog.py
+            /usr/bin/python3 -I -B tests/test_owner_storage.py
+            exec /usr/bin/python3 -I -B tests/test_verify_bootstrap.py
+          '
       - name: Check guided private installer trust and interruption handling
         shell: bash
         run: |
@@ -247,6 +331,10 @@ jobs:
                 test_company_identity_closed_native test_company_quota_activation \
                 test_company_quota_files_native test_company_quota_runtime_native \
                 test_company_quota_effects_native test_company_quota_entry_native \
+                test_company_public_services test_company_public_inputs_native test_company_public_entry_native \
+                test_company_boot_runtime test_company_boot_package test_company_boot_units_native test_company_boot_entry_native \
+                test_company_acme_certificates_native test_company_acme_storage_native test_company_acme_renewal_native \
+                test_boot_binding_refresh test_boot_binding_refresh_native \
                 test_company_private_recovery_native \
                 test_installed_status_native \
                 identity_components/test_identity_commands identity_components/test_identity_evidence \
@@ -286,6 +374,23 @@ jobs:
         run: |
           go test ./...
           go vet ./...
+      - name: Check the container acceptance probe source
+        env:
+          GOTOOLCHAIN: local
+          GO111MODULE: 'off'
+          GOPROXY: 'off'
+        run: |
+          go test -count=1 tools/runtime-probe/main.go tools/runtime-probe/main_test.go
+          go vet tools/runtime-probe/main.go tools/runtime-probe/main_test.go
+      - name: Check the engine fixture isolation probe source
+        working-directory: tools/engine-isolation-probe
+        env:
+          GOTOOLCHAIN: local
+          GO111MODULE: 'off'
+          GOPROXY: 'off'
+        run: |
+          go test -count=1 .
+          go vet .
       - name: Check native runtime feed readers with real protected locks
         working-directory: services/runtime
         shell: bash

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { ModelGateway, modelCatalogSchema, readSecretEnvironment, type ModelCatalog, type ModelDefinition } from '../packages/core/src/models.ts';
 import { redact } from '../packages/core/src/security.ts';
 import { QualificationBudget } from './qualification-budget.ts';
+import { claudeResponseSchema } from '../packages/core/src/model-schema.js';
 export { QualificationBudget } from './qualification-budget.ts';
 
 type SuiteCase = { id: string; system: string; prompt: string; schema: z.ZodType; outputTokens: number; check: (value: unknown) => void };
@@ -145,7 +146,8 @@ function wireSchema(test: SuiteCase): Record<string, unknown> {
 }
 
 export function maximumReservation(model: ModelDefinition, test: SuiteCase): number {
-  const inputTokens = Buffer.byteLength(test.system + test.prompt + JSON.stringify(wireSchema(test)), 'utf8') + 2048;
+  const original = wireSchema(test), schema = model.provider === 'anthropic' ? claudeResponseSchema(original) : original;
+  const inputTokens = Buffer.byteLength(test.system + test.prompt + JSON.stringify(schema), 'utf8') + 2048;
   return (inputTokens * Math.max(model.inputUsdPerMillion, model.cacheWriteUsdPerMillion, model.cachedInputUsdPerMillion) + Math.min(test.outputTokens, model.maxOutputTokens) * model.outputUsdPerMillion) / 1e6;
 }
 

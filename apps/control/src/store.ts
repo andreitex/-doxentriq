@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { Pool } from 'mysql2/promise';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { Pool, PoolConnection, ResultSetHeader } from 'mysql2/promise';
+import type { Config } from './config.ts';
 import type { AppRecord, JobRecord, ReleaseRecord, ApprovalRecord, ConnectionRecord, NotificationRecord, ProgressEvent, BudgetReservation, Principal } from '../../../packages/core/src/types.ts';
 import type { SecurityReport, SecurityFindingSnapshot, BackupReport } from './reports.ts';
 import type { BudgetChange } from './budget.ts';
@@ -56,7 +58,30 @@ export type State = {
   stripeWebhookApprovals: Record<string, StripeWebhookApproval>; stripeWebhookEndpoints: Record<string, StripeWebhookEndpoint>;
 };
 export const emptyState = (): State => ({ portalListings: {}, portalListingHistory: {}, stripeWebhookApprovals: {}, stripeWebhookEndpoints: {}, spendingAuthorities: {}, externalEffects: {}, externalEvents: {}, apps: {}, jobs: {}, releases: {}, approvals: {}, connections: {}, notifications: {}, reservations: {}, outbox: {}, leases: {}, sessions: {}, authStates: {}, secrets: {}, operations: {}, securityReports: {}, securityFindingStates: {}, backupReports: {}, approvalScans: {}, budgetApprovals: {}, settings: {}, repairAttempts: {}, previewTickets: {}, previewSessions: {}, modelCalls: {}, modelCheckpoints: {}, generationContexts: {}, recoveryGrants: {}, recoveryGrantScans: {}, observations: {}, observationAttempts: {}, observationLeases: {}, recoveryIntents: {}, accessSnapshots: {}, accessApprovals: {}, accessChanges: {}, accessActors: {}, accessOperations: {}, invitations: {}, connectorApprovals: {}, connectorChanges: {}, connectorOperations: {}, integrationResearch: {}, adapterApprovals: {}, adapterChanges: {}, adapterOperations: {}, directoryApprovals: {}, directoryActivations: {}, directoryEvidence: {}, revocationApprovals: {}, revocationOperations: {}, appAccountApprovals: {}, appAccountOperations: {}, events: [], nextEventId: 1 });
-export interface Store { mode: 'mysql' | 'development'; transaction<T>(action: (state: State) => T | Promise<T>): Promise<T>; read<T>(action: (state: State) => T): Promise<T>; close(): Promise<void>; subscribe?(jobId: string, listener: () => void): () => void; }
+export interface Store { mode: 'mysql' | 'development'; transaction<T>(action: (state: State) => T | Promise<T>): Promise<T>; read<T>(action: (state: State) => T): Promise<T>; checkReadiness?(): Promise<void>; close(): Promise<void>; subscribe?(jobId: string, listener: () => void): () => void; }
+
+/** Custom/development stores retain their ordinary read check. */
+export async function checkStoreReadiness(store: Store): Promise<void> {
+  if (store.checkReadiness) await store.checkReadiness();
+  else await store.read(() => undefined);
+}
+
+/** A Windows reader can briefly block replacement. Only retry the same rename.
+ * The transaction callback and any of its side effects must run exactly once. */
+export async function replaceDevelopmentSnapshot(
+  temporary: string, destination: string,
+  move: (from: string, to: string) => Promise<void> = rename,
+  platform: NodeJS.Platform = process.platform
+): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try { await move(temporary, destination); return; }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (platform !== 'win32' || attempt >= 4 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw error;
+      await sleep(10 * 2 ** attempt);
+    }
+  }
+}
 
 /** Transactions serialize mutations, including event/outbox creation and budget reservation. */
 export class JsonStore implements Store {
@@ -73,7 +98,8 @@ export class JsonStore implements Store {
       if (this.file) {
         await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
         const tmp = `${this.file}.${randomUUID()}.tmp`;
-        await writeFile(tmp, JSON.stringify(next), { mode: 0o600 }); await rename(tmp, this.file);
+        await writeFile(tmp, JSON.stringify(next), { flag: 'wx', mode: 0o600, flush: true });
+        await replaceDevelopmentSnapshot(tmp, this.file);
       }
       this.state = next; return structuredClone(result);
     });
@@ -83,16 +109,73 @@ export class JsonStore implements Store {
   async close(): Promise<void> { await this.queue; }
 }
 
+const requiredMysqlFlags = [
+  'require_secure_transport', 'default_table_encryption', 'table_encryption_privilege_check',
+  'innodb_redo_log_encrypt', 'innodb_undo_log_encrypt', 'binlog_encryption', 'log_bin'
+] as const;
+const platformTables = ['platform_revision', 'platform_records', 'platform_events'];
+
+async function verifyMysqlEncryption(connection: PoolConnection, requireAllTables: boolean) {
+  // Use only schema-visible metadata. INNODB_TABLESPACES would require server-wide privileges.
+  const [settings] = await connection.query(`SELECT DEFAULT_ENCRYPTION AS schema_encryption,
+    ${requiredMysqlFlags.map(flag => `@@GLOBAL.${flag} AS ${flag}`).join(', ')}
+    FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = DATABASE()`);
+  if (!Array.isArray(settings) || settings.length !== 1 || !settings[0] || typeof settings[0] !== 'object') {
+    throw new Error('Production MySQL requires readable encryption settings for the selected schema.');
+  }
+  const row = settings[0] as Record<string, unknown>;
+  if (row.schema_encryption !== 'YES') throw new Error('Production MySQL requires DEFAULT_ENCRYPTION=YES on the selected schema.');
+  for (const flag of requiredMysqlFlags) {
+    const value = row[flag];
+    if (value !== 1 && value !== '1' && value !== 'ON') throw new Error(`Production MySQL requires ${flag}=ON.`);
+  }
+  const [tables] = await connection.query(`SELECT TABLE_NAME AS table_name, TABLE_TYPE AS table_type,
+    ENGINE AS storage_engine, CREATE_OPTIONS AS create_options
+    FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)`, [platformTables]);
+  if (!Array.isArray(tables)) throw new Error('Cannot verify platform table encryption metadata.');
+  const missing = new Set(platformTables);
+  for (const entry of tables as unknown[]) {
+    if (!entry || typeof entry !== 'object') throw new Error('Cannot verify platform table encryption metadata.');
+    const table = entry as Record<string, unknown>;
+    if (typeof table.table_name !== 'string' || !missing.delete(table.table_name)) throw new Error('Ambiguous platform table encryption metadata.');
+    const options = table.create_options;
+    if (table.table_type !== 'BASE TABLE' || table.storage_engine !== 'InnoDB' || typeof options !== 'string' ||
+        options.match(/\bENCRYPTION\b/gi)?.length !== 1 || !/(?:^|\s)ENCRYPTION\s*=\s*(?:"Y"|'Y')(?=\s|$)/i.test(options)) {
+      throw new Error(`Production MySQL requires a verified encrypted InnoDB table for ${table.table_name}.`);
+    }
+  }
+  if (requireAllTables && missing.size) throw new Error('Cannot verify encryption for all three platform tables.');
+}
+
 /** The installation revision row gives serializable, crash-safe state transitions.
  * Records and events are separately indexed; no business state is stored in Redis. */
 export class MysqlStore implements Store {
   readonly mode = 'mysql';
-  constructor(private readonly pool: Pool) {}
+  private readiness: Promise<void> | undefined;
+  constructor(private readonly pool: Pool, private readonly authMode: Config['authMode'] = 'oidc') {}
+  checkReadiness(): Promise<void> {
+    // Probe the initialized revision and table access without fetching JSON or
+    // replay history. Concurrent health requests share even a queued pool read.
+    if (!this.readiness) this.readiness = this.pool.query(
+      'SELECT revision, EXISTS(SELECT 1 FROM platform_records) AS records_readable, EXISTS(SELECT 1 FROM platform_events) AS events_readable FROM platform_revision WHERE id=1'
+    ).then(([rows]) => {
+      if (!Array.isArray(rows) || rows.length !== 1) throw new Error('Platform storage is not initialized.');
+    }).finally(() => { this.readiness = undefined; });
+    return this.readiness;
+  }
   async initialize(): Promise<void> {
-    await this.pool.query('CREATE TABLE IF NOT EXISTS platform_revision (id TINYINT PRIMARY KEY, revision BIGINT NOT NULL) ENGINE=InnoDB');
-    await this.pool.query('INSERT IGNORE INTO platform_revision VALUES (1, 0)');
-    await this.pool.query('CREATE TABLE IF NOT EXISTS platform_records (collection VARCHAR(32) NOT NULL, id VARCHAR(128) NOT NULL, app_id VARCHAR(128) NULL, payload JSON NOT NULL, PRIMARY KEY (collection,id), INDEX app_records(app_id,collection)) ENGINE=InnoDB');
-    await this.pool.query('CREATE TABLE IF NOT EXISTS platform_events (id BIGINT PRIMARY KEY, job_id VARCHAR(128) NOT NULL, created_at DATETIME(3) NOT NULL, payload JSON NOT NULL, INDEX job_events(job_id,id), INDEX event_retention(created_at)) ENGINE=InnoDB');
+    const connection = await this.pool.getConnection();
+    try {
+      const strict = this.authMode !== 'development';
+      const encryption = strict ? " ENCRYPTION='Y'" : '';
+      if (strict) await verifyMysqlEncryption(connection, false);
+      await connection.query('CREATE TABLE IF NOT EXISTS platform_revision (id TINYINT PRIMARY KEY, revision BIGINT NOT NULL) ENGINE=InnoDB' + encryption);
+      await connection.query('CREATE TABLE IF NOT EXISTS platform_records (collection VARCHAR(32) NOT NULL, id VARCHAR(128) NOT NULL, app_id VARCHAR(128) NULL, payload JSON NOT NULL, PRIMARY KEY (collection,id), INDEX app_records(app_id,collection)) ENGINE=InnoDB' + encryption);
+      await connection.query('CREATE TABLE IF NOT EXISTS platform_events (id BIGINT PRIMARY KEY, job_id VARCHAR(128) NOT NULL, created_at DATETIME(3) NOT NULL, payload JSON NOT NULL, INDEX job_events(job_id,id), INDEX event_retention(created_at)) ENGINE=InnoDB' + encryption);
+      // DDL can commit independently. Check the actual result before the first write.
+      if (strict) await verifyMysqlEncryption(connection, true);
+      await connection.query('INSERT IGNORE INTO platform_revision VALUES (1, 0)');
+    } finally { connection.release(); }
   }
   private async load(executor: Pick<Pool, 'query'>): Promise<State> {
     const state = emptyState();
@@ -112,7 +195,11 @@ export class MysqlStore implements Store {
   async transaction<T>(action: (state: State) => T | Promise<T>): Promise<T> {
     const connection = await this.pool.getConnection();
     try {
-      await connection.beginTransaction(); await connection.query('SELECT revision FROM platform_revision WHERE id=1 FOR UPDATE');
+      await connection.beginTransaction();
+      const [locked] = await connection.query('SELECT revision FROM platform_revision WHERE id=1 FOR UPDATE');
+      // An empty SELECT also succeeds. Without this row workers do not hold
+      // the same exclusive lock, so never call the mutation in that state.
+      if (!Array.isArray(locked) || locked.length !== 1) throw new Error('Platform revision lock is unavailable.');
       const before = await this.load(connection as unknown as Pick<Pool, 'query'>); const state = structuredClone(before);
       const result = await action(state);
       for (const collection of Object.keys(state) as (keyof State)[]) {
@@ -129,7 +216,9 @@ export class MysqlStore implements Store {
       const oldIds = new Set(before.events.map(event => event.id)); const newIds = new Set(state.events.map(event => event.id));
       for (const event of state.events) if (!oldIds.has(event.id)) await connection.query('INSERT INTO platform_events VALUES (?,?,?,?)', [event.id, event.jobId, new Date(event.createdAt), JSON.stringify(event)]);
       for (const event of before.events) if (!newIds.has(event.id)) await connection.query('DELETE FROM platform_events WHERE id=?', [event.id]);
-      await connection.query('UPDATE platform_revision SET revision=revision+1 WHERE id=1'); await connection.commit(); return result;
+      const [updated] = await connection.query<ResultSetHeader>('UPDATE platform_revision SET revision=revision+1 WHERE id=1');
+      if (updated.affectedRows !== 1) throw new Error('Platform revision update was not confirmed.');
+      await connection.commit(); return result;
     } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
   }
   async read<T>(action: (state: State) => T): Promise<T> {

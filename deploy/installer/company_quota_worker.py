@@ -89,7 +89,7 @@ def run(command,modules,delivery,auth,request,request_raw,worker_sha256,parent_a
                         previous=modules['infrastructure_predecessor'].reconstruct(modules,controller,collaborators,auth,
                             request,request_raw,worker_sha256,parent,quota_check=quota_check)
                         manifest,render_raw,records=I.render_predecessor(modules,parent,request,request_raw,worker_sha256,previous)
-                        RW.confirmed(P,parent,RW.STAGE,RW.action(Q,request_raw,worker_sha256),Q.sha(render_raw))
+                        RW.confirmed(P,parent,RW.STAGE,RW.action_for_request(modules,request,request_raw,worker_sha256),Q.sha(render_raw))
                         infra_directory,infrastructure,infra_raw,infra_records=Y.infrastructure_record(modules,parent,request,request_raw,worker_sha256,render_raw)
                         RW.confirmed(P,parent,I.STAGE,I.action(Q,request_raw,worker_sha256),Q.sha(infra_raw));records.update(infra_records)
                         # Keep exact host/key/storage controls across startup,

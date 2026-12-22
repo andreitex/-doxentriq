@@ -1,4 +1,28 @@
-import type { AppAccessPolicy, AppAccessRole, AppAccessSnapshot } from '../../../../packages/core/src/access';
+import type { AccessApproval, AppAccessPolicy, AppAccessRole, AppAccessSnapshot, AppInvitation } from '../../../../packages/core/src/access';
+
+function sameRoles(actual: string[], expected: string[]) {
+  return Array.isArray(actual) && actual.length === expected.length && actual.every((id, i) => id === expected[i]);
+}
+
+export function reviewedInvitation(approval: AccessApproval, invitation: AppInvitation | undefined, email: string, roleIds: string[], policyHash: string): AppInvitation {
+  if (!invitation?.id || approval.action !== 'invitation' || approval.id !== invitation.approvalId ||
+      approval.appId !== invitation.appId || approval.basePolicyHash !== policyHash || invitation.policyHash !== policyHash ||
+      invitation.email !== email.trim().toLowerCase() || !sameRoles(invitation.roleIds, roleIds) || !(Date.parse(invitation.expiresAt) > Date.now())) {
+    throw new Error('The review does not match the recipient, approved roles or current policy. Refresh and review the invitation again.');
+  }
+  return invitation;
+}
+
+export function issuedInvitationLink(review: AppInvitation | undefined, issued: AppInvitation & { status: string }, link: string) {
+  const invalid = new Error('The invitation could not be verified. Check Invitation history and revoke any unexpected unused link.');
+  if (!review || issued?.status !== 'pending' || issued.id !== review.id || issued.approvalId !== review.approvalId ||
+      issued.appId !== review.appId || issued.policyHash !== review.policyHash || issued.email !== review.email ||
+      !sameRoles(issued.roleIds, review.roleIds) || issued.expiresAt !== review.expiresAt || !(Date.parse(issued.expiresAt) > Date.now())) throw invalid;
+  let url: URL;
+  try { url = new URL(link); } catch { throw invalid; }
+  if (url.protocol !== 'https:' || url.pathname !== '/invite' || !/^#[a-zA-Z0-9_-]{43}$/.test(url.hash) || url.username || url.password || url.search) throw invalid;
+  return { recipient: issued.email, href: url.href };
+}
 
 export function firstLocalAdministratorDraft(snapshot: AppAccessSnapshot, currentDraft: AppAccessRole[], roleId: string): Pick<AppAccessPolicy, 'roles' | 'invitationsEnabled'> {
   if (snapshot.appId !== snapshot.policy.appId || snapshot.policy.requireTotp !== true || snapshot.policy.roles.length || currentDraft.length) throw new Error('First-administrator setup requires an unchanged application policy with no existing or drafted roles.');

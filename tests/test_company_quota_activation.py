@@ -69,6 +69,12 @@ class Policy(unittest.TestCase):
         self.assertEqual(plan[U.UNIT],BOOT.quota_service_unit(DATA,INSTALL).encode())
         self.assertEqual(set(plan),{U.UNIT,U.DROPIN})
         self.assertIn(b'Requires=autosoft-quota.service srv-customer\\x2ddata-runtime-builds.mount',plan[U.DROPIN])
+    def test_quota_guard_requires_its_exact_read_only_profile(self):
+        body=BOOT.quota_service_unit(DATA,INSTALL)
+        for stale in (body.replace(' --quota-service',''), body.replace('ProtectSystem=strict','ProtectSystem=true'),
+                      body.replace('ReadWritePaths=',f'ReadWritePaths={DATA} '),body+'ReadWritePaths=/srv\n'):
+            renderer=SimpleNamespace(quota_service_unit=lambda *args:stale)
+            with self.assertRaises(ValueError):U.plan(renderer,DATA,INSTALL,BUILDS)
     def test_wrong_mount_or_extra_directives_refused(self):
         for raw in (BUILDS.replace(b'customer',b'other'),BUILDS+b'Before=evil.service\n',BUILDS.replace(b'After=',b'Other=')):
             with self.assertRaises(ValueError):U.plan(BOOT,DATA,INSTALL,raw)

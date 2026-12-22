@@ -22,6 +22,61 @@ class ElfContract(unittest.TestCase):
         self.assertEqual(result['runc']['runpath'],'/usr/lib64/doxentriq-runtime')
         self.assertEqual(result['library']['soname'],'libseccomp.so.2')
 
+    def test_target_check_walks_all_needed_providers_and_keeps_report_unchanged(self):
+        expected = F.linkage()
+        needed = sorted([*expected['runc']['needed'], 'ld-linux-x86-64.so.2', 'libgcc_s.so.1'])
+        expected['runc']['needed'] = needed
+        raw = F.elf('runc', needed=needed, versions=[
+            ('ld-linux-x86-64.so.2', ['GLIBC_2.3']),
+            ('libgcc_s.so.1', ['GCC_4.2.0', 'GCC_3.3', 'GCC_3.0']),
+            ('libc.so.6', ['GLIBC_2.28', 'GLIBC_2.38', 'GLIBC_2.3.2', 'GLIBC_2.2.5'])])
+        library = F.elf('library', versions=[('libc.so.6', ['GLIBC_2.34'])])
+        ordinary = self.verify(raw, library, expected)
+        self.assertEqual(ordinary, E.verify_pair(raw, library, expected, glibc_baseline=(2, 38)))
+        with self.assertRaisesRegex(E.GlibcMismatch, 'runc requires GLIBC_2.38'):
+            E.verify_pair(raw, library, expected, glibc_baseline=(2, 36))
+
+    def test_version_table_required_only_for_targeted_check(self):
+        self.verify()
+        old = F.elf('library')
+        new = F.elf('runc', versions=[('libc.so.6', ['GLIBC_2.34'])])
+        with self.assertRaisesRegex(ValueError, 'missing version'):
+            E.verify_pair(new, old, F.linkage(), glibc_baseline=(2, 34))
+        library = F.elf('library', versions=[('libc.so.6', ['GLIBC_2.34.1'])])
+        with self.assertRaisesRegex(E.GlibcMismatch, 'private libseccomp requires GLIBC_2.34.1'):
+            E.verify_pair(new, library, F.linkage(), glibc_baseline=(2, 34))
+
+    def test_target_check_rejects_malformed_version_tables(self):
+        expected = F.linkage()
+        needed = sorted([*expected['runc']['needed'], 'libm.so.6'])
+        expected['runc']['needed'] = needed
+        library = F.elf('library', versions=[('libc.so.6', ['GLIBC_2.2.5'])])
+        raw = F.elf('runc', needed=needed, versions=[
+            ('libc.so.6', ['GLIBC_2.2.5', 'GLIBC_2.34']), ('libm.so.6', ['GLIBC_2.30'])])
+        def verify(pair):
+            return E.verify_pair(pair, library, expected, glibc_baseline=(2, 36))
+        verify(raw)
+        for tag, value in ((0x6ffffffe, 0x400fff), (0x6ffffffe, 0x400801),
+                           (0x6fffffff, 0), (0x6fffffff, 1), (0x6fffffff, 2**64 - 1)):
+            with self.subTest(tag=tag, value=value), self.assertRaises(ValueError):
+                verify(F.tag_change(raw, tag, new_value=value))
+        for tag in (0x6ffffffe, 0x6fffffff, 0x6ffffff0):
+            with self.subTest(missing=tag), self.assertRaisesRegex(ValueError, 'missing version'):
+                verify(F.tag_change(raw, tag, new_tag=24))
+        for offset, fmt, value in (
+                (0,'H',2), (2,'H',0), (2,'H',65535), (4,'I',2**32-1), (8,'I',0), (8,'I',15),
+                (8,'I',2048), (8,'I',2**32-1), (12,'I',0), (12,'I',32), (12,'I',2**32-1),
+                (16,'I',0), (20,'H',1), (22,'H',0), (24,'I',2**32-1), (28,'I',0), (28,'I',17),
+                (28,'I',2**32-1), (38,'H',2), (44,'I',16), (52,'I',1), (60,'I',32)):
+            altered = bytearray(raw)
+            struct.pack_into('<'+fmt, altered, 2048+offset, value)
+            with self.subTest(offset=offset, value=value), self.assertRaises(ValueError):
+                verify(bytes(altered))
+        for names in (['GLIBC_PRIVATE'], ['GLIBC_2.034'], ['GLIBC_2.34x'], ['GCC_3.0'],
+                      ['GLIBC_2.34', 'GLIBC_2.34']):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                verify(F.elf('runc', needed=needed, versions=[('libc.so.6', names)]))
+
     def test_expected_dependencies_are_not_inferred(self):
         for needed in (['libc.so.6'],['libc.so.6','libevil.so.1','libseccomp.so.2'],['libc.so.6','libseccomp.so.2','libseccomp.so.2']):
             value=F.linkage();value['runc']['needed']=needed

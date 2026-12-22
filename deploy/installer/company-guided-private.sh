@@ -47,13 +47,13 @@ _gp_receipt() {
 
 _gp_delivery() {
   local expected=$1 body actual line name digest size total=0 pattern
-  local names=(company-guided-private.sh company-install.sh company-native-retention.py company-prepare.sh company-private-quota.sh company-request-intake.py company-signing-public-key.pem company_install.py guided-request-defaults.json installation-status.py)
+  local names=(@GUIDED_DELIVERY_NAMES@)
   [[ "$GP_INTAKE_AVAILABLE" = true && "$GP_PACKAGE" = /opt/autosoft-company/bootstrap ]] || _il_fail 'Request intake needs a company-delivered intake package in /opt/autosoft-company/bootstrap.'
   [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || _il_fail 'Provide the delivery receipt SHA256 received through the independent company channel.'
   _gp_receipt; body=$GP_RECEIPT
   (( ${#body} <= 4096 )) || _il_fail intake_delivery_receipt_size
   actual=$(_il_hash "$body"); actual=${actual%% *}
-  [[ "$actual" = "$expected" && "$body" = $'company-guided-delivery-v1\n'* ]] || _il_fail 'Delivery receipt differs from the independently supplied digest.'
+  [[ "$actual" = "$expected" && "$body" = $'company-guided-delivery-v@GUIDED_DELIVERY_VERSION@\n'* ]] || _il_fail 'Delivery receipt differs from the independently supplied digest.'
   body=${body#*$'\n'}
   for name in "${names[@]}"; do
     [[ "$body" = *$'\n'* ]] || _il_fail intake_delivery_receipt_incomplete
@@ -275,6 +275,7 @@ company_guided_private_entry() {
   GP_FOUNDATION=$2; GP_FULL=$3
   _gp_package; _gp_pair
   if [[ $1 = --private-status ]]; then _gp_status; return; fi
+  [[ -x /usr/bin/python3 ]] || _il_fail 'Install the approved Python runtime before starting setup.'
   local intent="/opt/autosoft-company/guided-$GP_OPERATION.intent" text status
   GP_PHASE=preflight
   trap 'status=$?; trap - EXIT; if [[ ${IL_ACTIVE:-} = true ]]; then install_lock_release || status=74; fi; if ((status!=0)); then printf "Guided private setup stopped during %s. No later phase was started.\n" "${GP_PHASE:-preflight}" >&2; _gp_status >&2 || true; fi; exit "$status"' EXIT

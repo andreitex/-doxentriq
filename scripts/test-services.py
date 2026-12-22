@@ -148,7 +148,7 @@ if __name__ == '__main__':
         owner=api('platform/users/'+cfg['owner_subject'])
         assert owner['username']=='owner' and set(owner['requiredActions'])=={'UPDATE_PASSWORD','CONFIGURE_TOTP','CONFIGURE_RECOVERY_AUTHN_CODES'}
         checks.append('Protected exact owner UUID imported with password change, TOTP and recovery-code enrollment required; enrollment alone does not attest MFA')
-        api('master/clients','POST',dict(clientId='autosoft-provisioner',enabled=True,protocol='openid-connect',publicClient=False,secret=master_secret,standardFlowEnabled=False,directAccessGrantsEnabled=False,serviceAccountsEnabled=True,fullScopeAllowed=True),expected=201)
+        api('master/clients','POST',dict(clientId='autosoft-provisioner',enabled=True,protocol='openid-connect',publicClient=False,secret=master_secret,standardFlowEnabled=False,directAccessGrantsEnabled=False,serviceAccountsEnabled=True,fullScopeAllowed=True,defaultClientScopes=['basic','roles','kc-admin-api']),expected=201)
         client=api('master/clients?clientId=autosoft-provisioner')[0]
         account=api('master/clients/'+client['id']+'/service-account-user')
         role=api('master/roles/create-realm')

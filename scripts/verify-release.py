@@ -36,11 +36,12 @@ COMPANY_DEPLOYMENT = (
 # Independent, explicit catalog. Never accept a candidate module's discovery.
 COMPANY_SOURCES = tuple(sorted((
     'scripts/autosoft.sh', 'scripts/backup_quiescence.py', 'scripts/backup_recovery.py',
+    'scripts/boot_binding_refresh.py',
     'scripts/bootstrap.py', 'scripts/build-company-release.sh',
     'scripts/certificates.sh', 'scripts/checkpoint_admission.py',
     'scripts/company_source.py', 'scripts/host_kernel_security.py', 'scripts/identity.py',
     'scripts/host_package_inventory.py', 'scripts/install-lock.sh',
-    'scripts/install-runtime-gate.sh', 'scripts/install.sh',
+    'scripts/install-runtime-gate.sh', 'scripts/install.sh', 'scripts/installation-status.py',
     'scripts/installation_identity.py', 'scripts/installer_parent.py',
     'scripts/keycloak-provision.mjs', 'scripts/keycloak-start.sh', 'scripts/lib.sh',
     'scripts/maintenance-broker-security.mjs', 'scripts/maintenance.py',
@@ -118,7 +119,7 @@ def source_manifest(raw):
     require(type(value) is dict and set(value) == {'schemaVersion', 'scope', 'files'})
     require(type(value['schemaVersion']) is int and value['schemaVersion'] == 1
             and type(value['scope']) is str and value['scope'] == 'COMPANY_SOURCE_BYTES_ONLY')
-    rows = value['files']; require(type(rows) is list and len(rows) == len(COMPANY_SOURCES) == 44)
+    rows = value['files']; require(type(rows) is list and len(rows) == len(COMPANY_SOURCES) == 46)
     total = 0
     for row, name in zip(rows, COMPANY_SOURCES):
         require(type(row) is dict and set(row) == {'path', 'bytes', 'sha256'})
@@ -375,7 +376,7 @@ def verify(directory, public_key, fingerprint, *, expected_architecture,
         verified_resolver(captured['scripts/resolve-images.py']).validate(images)
         bundle.recheck(); key.recheck(); sources.recheck()
     return dict(status='SCHEMA2_SOURCE_AND_IMAGE_BYTES_AUTHENTICATED', release=release,
-        releaseSha256=hashlib.sha256(raw).hexdigest(), sourceFileCount=44,
+        releaseSha256=hashlib.sha256(raw).hexdigest(), sourceFileCount=len(COMPANY_SOURCES),
         signatureVerified=True, sourceAuthenticated=True, productionAuthorized=False,
         nativeAuthorized=False, installerActivated=False, trustContinuesAfterReturn=False)
 
@@ -409,7 +410,7 @@ def verify_deployment(directory, public_key, fingerprint, *, expected_architectu
         verified_resolver(captured['scripts/resolve-images.py']).validate(images)
         bundle.recheck(); key.recheck(); sources.recheck()
     return dict(status='SCHEMA3_SOURCE_DEPLOYMENT_AND_IMAGE_BYTES_AUTHENTICATED', release=release,
-        releaseSha256=hashlib.sha256(raw).hexdigest(), sourceFileCount=44, deploymentFileCount=10,
+        releaseSha256=hashlib.sha256(raw).hexdigest(), sourceFileCount=len(COMPANY_SOURCES), deploymentFileCount=10,
         signatureVerified=True, sourceAuthenticated=True, deploymentAuthenticated=True,
         productionAuthorized=False, nativeAuthorized=False, installerActivated=False,
         trustContinuesAfterReturn=False)
@@ -495,7 +496,7 @@ def authenticated_deployment(directory, public_key, fingerprint, *, expected_arc
         def recheck():
             bundle.recheck(); key.recheck(); sources.recheck()
         metadata = dict(status='SCHEMA3_SOURCE_DEPLOYMENT_AND_IMAGE_BYTES_AUTHENTICATED', release=release,
-            releaseSha256=hashlib.sha256(raw).hexdigest(), sourceFileCount=44, deploymentFileCount=10,
+            releaseSha256=hashlib.sha256(raw).hexdigest(), sourceFileCount=len(COMPANY_SOURCES), deploymentFileCount=10,
             signatureVerified=True, sourceAuthenticated=True, deploymentAuthenticated=True,
             productionAuthorized=False, nativeAuthorized=False, installerActivated=False,
             trustContinuesAfterReturn=False)
@@ -616,7 +617,7 @@ def deployment_signing_snapshot(directory, target, *, files=None, writer=None, o
             output.recheck()
         writer.sync(parent); output.recheck()
 
-# Schema4 is separate from the fixed schema2/3 and foundation62 contracts.
+# Schema4 is separate from the fixed schema2/3 and host installation contracts.
 PLATFORM_MANIFEST_LIMIT = 1024 ** 2
 PLATFORM_ARCHIVE_LIMIT = 32 * 1024 ** 2
 SIGNED_PLATFORM_FILES = (*SIGNED_DEPLOYMENT_FILES, 'platform-sources.json', 'platform-sources.tar.gz')
@@ -884,7 +885,7 @@ def authenticated_platform_source(directory,public_key,fingerprint,*,expected_ar
             metadata = dict(status='SCHEMA4_COMPLETE_PLATFORM_SOURCE_BYTES_AUTHENTICATED',release=release,
                 releaseSha256=hashlib.sha256(raw).hexdigest(),platformManifestSha256=hashlib.sha256(configs['platform-sources.json']).hexdigest(),
                 sourceRevision=header['sourceRevision'],sourceTree=header['sourceTree'],fileCount=header['fileCount'],totalBytes=header['totalBytes'],
-                archiveSha256=header['archive']['sha256'],archiveBytes=header['archive']['bytes'],signingKeyFingerprint=fingerprint,sourceFileCount=44,deploymentFileCount=10,
+                archiveSha256=header['archive']['sha256'],archiveBytes=header['archive']['bytes'],signingKeyFingerprint=fingerprint,sourceFileCount=len(COMPANY_SOURCES),deploymentFileCount=10,
                 signatureVerified=True,sourceAuthenticated=True,deploymentAuthenticated=True,platformSourceAuthenticated=True,
                 producerCompletenessIndependentlyProven=False,productionAuthorized=False,nativeAuthorized=False,installerActivated=False,trustContinuesAfterReturn=False)
             provenance = {name:bundle.records[bundle.root/name][2] for name in ('release.json','release.sig')}
@@ -953,7 +954,7 @@ def authenticated_stored_platform_source(directory,public_key,fingerprint,*,expe
             metadata = dict(status='SCHEMA4_COMPLETE_PLATFORM_SOURCE_BYTES_AUTHENTICATED',release=release,
                 releaseSha256=release_sha256,platformManifestSha256=hashlib.sha256(configs['platform-sources.json']).hexdigest(),
                 sourceRevision=header['sourceRevision'],sourceTree=header['sourceTree'],fileCount=header['fileCount'],totalBytes=header['totalBytes'],
-                archiveSha256=header['archive']['sha256'],archiveBytes=header['archive']['bytes'],signingKeyFingerprint=fingerprint,sourceFileCount=44,deploymentFileCount=10,
+                archiveSha256=header['archive']['sha256'],archiveBytes=header['archive']['bytes'],signingKeyFingerprint=fingerprint,sourceFileCount=len(COMPANY_SOURCES),deploymentFileCount=10,
                 physicalSourcePolicy='IMMUTABLE_STORED_PLATFORM_SOURCE_V1',
                 signatureVerified=True,sourceAuthenticated=True,deploymentAuthenticated=True,platformSourceAuthenticated=True,
                 producerCompletenessIndependentlyProven=False,productionAuthorized=False,nativeAuthorized=False,installerActivated=False,trustContinuesAfterReturn=False)

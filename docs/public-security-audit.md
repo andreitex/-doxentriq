@@ -1,10 +1,26 @@
 # Public repository secret audit
 
-Audited **November 6, 2026**. No live credentials were found in the public
-material described below. This is an evidence-based result for a specific
-snapshot, not a guarantee about every possible secret format or external copy.
+## December 19, 2026 Git history check
 
-## Snapshot and coverage
+The [public repository](https://github.com/andreitex/-doxentriq) advertised
+four refs. Main pointed to `4787c175aaf093c1dc995f077612b43705cc7f17`.
+The draft branch and [pull request](https://github.com/andreitex/-doxentriq/pull/1)
+head pointed to `c74df573530949ce8e4524338a60efdf3aee0673`. The pull
+request merge ref pointed to `5e1bdb8ec89d32058abe4dcff3d6b666452c419e`.
+The advertised refs matched before and after the check.
+
+Git integrity checks passed. The history and object scan inventoried 26
+commits, 193 trees and 1,045 blobs. Ten matches had exact, previously
+reviewed explanations. The scanner reported no additional findings.
+
+This check covers the reachable Git history at those revisions. It does not
+repeat the November checks of hosted logs, downloaded archives, GitHub alerts
+or installation credentials. Deleted refs, forks and external copies remain
+outside its scope.
+
+## November 6, 2026 snapshot and coverage
+
+No live credentials were found in the material described below.
 
 Repository: [andreitex/-doxentriq](https://github.com/andreitex/-doxentriq).
 Audited main commit: `1ff9302f1a67582568514088882fd89fa195df13`.

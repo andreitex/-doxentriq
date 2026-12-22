@@ -51,7 +51,7 @@ class WorkerBindings(unittest.TestCase):
 
     def test_render_predecessor_reconstructs_instead_of_trusting_flags(self):
         RW=load('infrastructure_previous_test','deploy/installer/company_render_worker.py')
-        request={'operationId':'a'*32,'releaseSha256':'b'*64};request_raw=P.canonical(request)
+        request={'operationId':'a'*32,'releaseSha256':'b'*64,'dataDir':'/fixture/data'};request_raw=P.canonical(request)
         session='s-abcdefghijkl';worker='c'*64;previous={'scope':'fixture'}
         manifest={'files':{'synthetic':{}},'directories':{},'labels':{}}
         manifest_raw=P.canonical(manifest);a=RW.action(Q,request_raw,worker)
@@ -60,7 +60,12 @@ class WorkerBindings(unittest.TestCase):
             session=session,workerSha256=worker,releaseSha256=request['releaseSha256'],predecessorSha256=P.digest(previous),
             outputsSha256=Q.sha(manifest_raw),outputFiles=1,servicesActivated=False,identityProvisioned=False,backupReady=False))
         saved={'outputs.json':manifest_raw,'intent.json':intent,'executed.json':record,'verified.json':record}
-        modules={'configuration':Q,'station':SimpleNamespace(read_protected=lambda path,limit:saved[Path(path).name]),'render_worker':RW}
+        def read_protected(path,limit):
+            if Path(path)==Path(request['dataDir'])/'config/installation.json':
+                self.assertEqual(limit,32768)
+                return P.canonical({'certificate_mode':'selfsigned'})
+            return saved[Path(path).name]
+        modules={'configuration':Q,'station':SimpleNamespace(read_protected=read_protected),'render_worker':RW}
         parent=SimpleNamespace(arguments=SimpleNamespace(session=session))
         actual=W.render_predecessor(modules,parent,request,request_raw,worker,previous)
         self.assertEqual(actual[:2],(manifest,record))

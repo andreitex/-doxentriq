@@ -11,7 +11,7 @@ import unittest
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
 SOURCE_PIN='8aa949381e170c2f58a498406644df91504c13ced6a2afcb3df229949e1bdb75'
-PARENT_PIN='e8d0c9de63eec5f68f20cc559030c728f97d4c21090dc343370209472491c547'
+PARENT_PIN='6e3180db97b56ff238dacd76a30c9ca5ff2a6eae516a299ac2b9be294bd4ff91'
 FIELDS=('st_dev','st_ino','st_mode','st_uid','st_gid','st_nlink','st_size','st_mtime_ns','st_ctime_ns')
 BOOT='12345678-1234-4123-8123-123456789abc'
 

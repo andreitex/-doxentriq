@@ -95,7 +95,7 @@ class ProducerMainPreflight(unittest.TestCase):
     Source assembly and writes are fakes: these tests establish ordering and
     checks, not POSIX ownership enforcement or native emission behavior.
     """
-    def exercise(self,*,placement='/review/placement',bad_parent=None,remove_pair_preflight=False):
+    def exercise(self,*,placement='/review/placement',bad_parent=None,remove_pair_preflight=False,omit=None):
         source=read(ROOT/'deploy/installer/build-guided-private-package.py')
         tree=ast.parse(source)
         if remove_pair_preflight:
@@ -130,7 +130,16 @@ class ProducerMainPreflight(unittest.TestCase):
             '/review/catalog.json':b'controlled-catalog',
             '/review/defaults.json':b'controlled-defaults',
             '/review/public.pem':b'controlled-public-key',
+            '/review/profile.json':b'controlled-profile',
+            '/review/snapshot.json':b'controlled-snapshot',
+            '/review/source/deploy/installer/build-package.py':read(ROOT/'deploy/installer/build-package.py'),
         }
+        for name in ('profile','snapshot'):
+            state['/review/'+name+'.json']=SimpleNamespace(st_mode=stat.S_IFREG|0o400,st_uid=0,st_gid=0)
+        def input_module(name,raw):
+            module=B.module(name,raw)
+            module.Path=VirtualPath
+            return module
         guided={'company-guided-private.sh':b'controlled-guided-entry',
                 'guided-delivery.txt':b'controlled-receipt'}
         placer={'doxentriq-place-guided.sh':b'controlled-placer'}
@@ -142,6 +151,13 @@ class ProducerMainPreflight(unittest.TestCase):
             return {name:producer.pin(raw)for name,raw in records.items()}
         args=['/review/source','/review/delivery','--fingerprint','a'*64,
               '--engine-catalog','/review/catalog.json','--engine-catalog-sha256',producer.pin(input_bytes['/review/catalog.json'])['sha256']]
+        options={'platform':'rocky:10.3:x86_64'}
+        for name in ('profile','snapshot'):
+            options[name]='/review/'+name+'.json'
+            options[name+'-sha256']=producer.pin(input_bytes[options[name]])['sha256']
+        for name,value in options.items():
+            if omit not in (name,'all'):
+                args+=['--prerequisite-'+name,value]
         if placement is not None:
             args+=['--placement-destination',placement,'--request-defaults','/review/defaults.json',
                    '--request-defaults-sha256',producer.pin(input_bytes['/review/defaults.json'])['sha256'],
@@ -151,7 +167,8 @@ class ProducerMainPreflight(unittest.TestCase):
              patch.object(producer.os,'geteuid',return_value=0,create=True),\
              patch.object(producer.os,'getegid',return_value=0,create=True),\
              patch.object(producer.os.path,'lexists',side_effect=lambda path:str(path)in state),\
-             patch.object(producer,'protected_read',side_effect=lambda path,limit:input_bytes[str(path)]),\
+             patch.object(producer,'protected_read',side_effect=lambda path,limit=131072:input_bytes[str(path)]),\
+             patch.object(producer,'module',side_effect=input_module),\
              patch.object(producer,'assemble',return_value=guided)as assemble,\
              patch.object(producer,'placement',return_value=placer)as build_placement,\
              patch.object(producer,'emit',side_effect=fake_emit),contextlib.redirect_stdout(output):
@@ -160,6 +177,16 @@ class ProducerMainPreflight(unittest.TestCase):
         return dict(failure=failure,emitted=emitted,state=state,stdout=output.getvalue(),
                     assembleCalls=assemble.call_count,placementCalls=build_placement.call_count,
                     guided=guided,placer=placer)
+
+    def test_company_engine_requires_all_prerequisite_inputs_before_assembly_or_output(self):
+        for omitted in ('all','platform','profile','profile-sha256','snapshot','snapshot-sha256'):
+            with self.subTest(omitted=omitted):
+                result=self.exercise(omit=omitted)
+                self.assertIsInstance(result['failure'],ValueError)
+                self.assertIn('--prerequisite-profile',str(result['failure']))
+                self.assertEqual((result['assembleCalls'],result['placementCalls']),(0,0))
+                self.assertEqual(result['emitted'],[])
+                self.assertEqual(result['stdout'],'')
 
     def test_main_missing_placement_parent_refuses_before_either_output(self):
         result=self.exercise(placement='/review/missing/placement')

@@ -5,6 +5,17 @@ installer. The ordinary full-install entry still refuses activation. The new
 stage has local source/control tests; its actual signed fresh-VM execution and
 power-loss behavior have **not** been qualified yet.
 
+The IT questionnaire now lets the operator correct invalid HTTPS URLs,
+duplicate admin/apps/identity origins, certificate or SSO choices, and spending
+limits without re-entering earlier answers. Leaving both model API keys blank
+repeats only the protected key prompts before configuration writes begin.
+Correction messages never repeat
+the supplied value. Credentials use protected terminal input; an unavailable
+protected terminal, end of input or Ctrl+C stops collection. These checks run
+in memory before the configuration stage opens its native execution context.
+Host networking, connection availability and catalog qualification still need
+their later checks; accepting an answer does not establish those results.
+
 The Store/Source implementation requires a real configuration and confirmed
 runtime placement. A foundation-only result does not create these inputs. The
 supported next sequence is: independently confirmed foundation, company

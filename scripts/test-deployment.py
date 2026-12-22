@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Host-independent negative tests for release trust and resource containment."""
 import ast
+from contextlib import nullcontext
 import hashlib
 import importlib.util
 import json
@@ -9,6 +10,7 @@ from pathlib import Path
 import subprocess
 import shutil
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -32,6 +34,49 @@ BASH = (r'C:\Program Files\Git\bin\bash.exe' if os.name == 'nt' and Path(r'C:\Pr
 
 
 class DeploymentPolicy(unittest.TestCase):
+    def test_platform_probe_and_both_services_support_a_shell_free_node_base(self):
+        dockerfile = (ROOT.parent / 'deploy/Dockerfile.platform').read_text()
+        runtime = dockerfile.split(' AS runtime-validation\n', 1)[1]
+        probe, final = runtime.split('\nFROM runtime-validation AS final\n')
+        self.assertIn('USER 10001:10001\nRUN --network=none ', probe)
+        self.assertEqual(json.loads(probe.strip().splitlines()[-1]),
+                         ['node', '/tmp/test-platform-runtime.mjs'])
+        self.assertEqual([x for x in final.splitlines() if x.startswith(('ENTRYPOINT', 'CMD'))],
+                         ['ENTRYPOINT []', 'CMD ["node", "apps/control/src/main.js"]'])
+        compose = (ROOT.parent / 'deploy/compose.yaml').read_text()
+        worker = compose.split('\n  worker:\n', 1)[1].split('\n  broker:\n', 1)[0]
+        self.assertIn('command: ["node", "apps/control/src/worker-main.js"]', worker)
+
+    def test_platform_emits_only_server_javascript_and_separates_build_dependencies(self):
+        dockerfile = (ROOT.parent / 'deploy/Dockerfile.platform').read_text()
+        build, rest = dockerfile.split(' AS production-dependencies', 1)
+        dependencies, runtime = rest.split(' AS runtime-validation', 1)
+        self.assertIn('RUN --network=none node node_modules/typescript/bin/tsc -p apps/control/tsconfig.runtime.json', build)
+        self.assertIn('exports: "./src/index.js"', build)
+        self.assertIn('npm ci --omit=dev --ignore-scripts', dependencies)
+        self.assertIn('COPY --from=build --chown=10001:10001 /app/dist/runtime/ ./', runtime)
+        for excluded in ('/app/apps/control/src', '/app/packages/core/src', 'tsconfig.json', '--import', 'tsx'):
+            self.assertNotIn(excluded, runtime)
+        config = json.loads((ROOT.parent / 'apps/control/tsconfig.runtime.json').read_text())
+        options = config['compilerOptions']
+        self.assertEqual(config['include'], ['src/**/*.ts', '../../packages/core/src/**/*.ts'])
+        self.assertEqual((options['rootDir'], options['outDir']), ('../..', '../../dist/runtime'))
+        self.assertIs(options['noEmit'], False)
+        self.assertIs(options['noEmitOnError'], True)
+        self.assertIs(options['rewriteRelativeImportExtensions'], True)
+        package = json.loads((ROOT.parent / 'package.json').read_text())
+        self.assertIn('tsx', package['devDependencies'])
+        self.assertTrue({'tsx', 'esbuild', 'typescript'}.isdisjoint(package['dependencies']))
+
+    def test_broker_service_identity_matches_provisioned_private_files(self):
+        compose = (ROOT.parent / 'deploy/compose.yaml').read_text()
+        broker = compose.split('\n  rabbitmq:\n', 1)[1].split('\n  keycloak:\n', 1)[0]
+        self.assertEqual([x.strip() for x in broker.splitlines() if x.startswith('    user:')],
+                         ['user: "999:999"'])
+        bootstrap_text = (ROOT / 'bootstrap.py').read_text()
+        self.assertGreaterEqual(bootstrap_text.count('("rabbitmq", 999)'), 2)
+        self.assertIn('os.chown(data / "config/rabbitmq-definitions.json", 999, 999)', bootstrap_text)
+
     def test_mysql_system_tablespace_encryption_is_only_in_fresh_initializer(self):
         tree = ast.parse((ROOT / 'bootstrap.py').read_text())
         writes = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'write' and len(node.args) >= 2 and isinstance(node.args[0], ast.BinOp) and isinstance(node.args[0].right, ast.Constant) and node.args[0].right.value == 'config/mysql-init.sql']
@@ -185,7 +230,12 @@ class DeploymentPolicy(unittest.TestCase):
             task.scan_image = lambda _: {'Results': [{'Vulnerabilities': [finding]}], 'Metadata': {'OS': {'Family': 'alpine'}}}
             task.scan_host_packages = lambda: {'Results': [{'Vulnerabilities': []}], 'Metadata': {'OS': {'Family': 'rocky'}}}
             reports = []
-            with patch.object(maintenance, 'run', return_value=subprocess.CompletedProcess([], 0)), \
+            # Only severity classification is under test. The native feed
+            # lease has separate coverage and must never reach this fixture.
+            scope = nullcontext(SimpleNamespace(updated_at=task.feed()))
+            with patch.object(maintenance, 'SecurityFeedScope', return_value=scope) as snapshot, \
+                 patch.object(maintenance, 'run', return_value=subprocess.CompletedProcess([], 0)) as pull, \
+                 patch.object(subprocess, 'Popen', side_effect=AssertionError('unexpected host operation')) as child, \
                  patch.object(maintenance, 'check_running_kernel', return_value={'coverage': {'name': 'host-running-kernel-vendor-advisories', 'status': 'passed'}, 'findings': []}), \
                  patch.object(maintenance, 'write', side_effect=lambda path, value: reports.append((path, value))), \
                  patch('builtins.print'):
@@ -195,7 +245,12 @@ class DeploymentPolicy(unittest.TestCase):
                 except ValueError as error:
                     self.assertIn('Initial security gate failed', str(error))
                     blocked = True
+            child.assert_not_called()
+            snapshot.assert_called_once_with(task.data / 'security-cache')
+            pull.assert_called_once_with(['docker', 'pull', image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             report = next(value for path, value in reports if path.name == 'latest-host.json')
+            self.assertEqual(next(item['status'] for item in report['coverage']
+                                  if item['name'] == 'host-third-party-advisories'), 'unavailable')
             image_coverage = next(item for item in report['coverage'] if item['name'].startswith('image:'))
             return blocked, image_coverage
 
@@ -207,10 +262,10 @@ class DeploymentPolicy(unittest.TestCase):
                 self.assertEqual(coverage['status'], 'unavailable')
                 self.assertIn('incomplete', coverage['detail'])
 
-    def test_daily_image_gate_allows_low_only_and_blocks_medium_or_higher(self):
+    def test_daily_image_gate_passes_low_only_but_still_requires_vendor_coverage(self):
         blocked, coverage = self.image_gate('LOW')
-        self.assertFalse(blocked)
         self.assertEqual(coverage['status'], 'passed')
+        self.assertTrue(blocked, 'Missing host runtime advisories must still block the overall gate')
         for severity in ('MEDIUM', 'HIGH', 'CRITICAL'):
             with self.subTest(severity=severity):
                 blocked, coverage = self.image_gate(severity)

@@ -43,6 +43,27 @@ function fixture(connection = new Connection(), extra: DispatcherOptions = {}) {
   const dispatcher = new RabbitDispatcher(guarded, 'amqp://synthetic.invalid', { connect: async () => connection as unknown as ChannelModel, readTlsFile: async () => Buffer.from('synthetic TLS'), flushMs: 60000, ...extra });
   return { connection, store, guarded, dispatcher, events, closed: () => closed };
 }
+test('a publisher connection cannot report worker consumer readiness', async () => {
+  const f = fixture();
+  try { await f.dispatcher.start(); assert.equal(f.dispatcher.available(), true); assert.equal(f.dispatcher.consumerAvailable(), false); }
+  finally { await f.dispatcher.close(); }
+});
+
+test('broker consumer cancellation removes readiness and reconnects before restoring it', async () => {
+  const first = new Connection(), second = new Connection(), registration = deferred<{ consumerTag: string }>(); let connects = 0;
+  second.channel.consumeGate = registration;
+  const f = fixture(first, { connect: async () => (++connects === 1 ? first : second) as unknown as ChannelModel, reconnectMs: 1 });
+  try {
+    await f.dispatcher.start({ run: async () => undefined }); assert.equal(f.dispatcher.consumerAvailable(), true);
+    first.channel.callback!(null); assert.equal(f.dispatcher.consumerAvailable(), false);
+    for (let i = 0; i < 50 && !second.channel.callback; i++) await new Promise(resolve => setTimeout(resolve, 2));
+    assert.ok(second.channel.callback); assert.equal(f.dispatcher.consumerAvailable(), false);
+    registration.resolve({ consumerTag: 'replacement-consumer' });
+    for (let i = 0; i < 50 && !f.dispatcher.consumerAvailable(); i++) await new Promise(resolve => setTimeout(resolve, 2));
+    assert.equal(f.dispatcher.consumerAvailable(), true); assert.equal(connects, 2); assert.equal(first.closes, 1);
+    f.dispatcher.stopAdmission(); assert.equal(f.dispatcher.consumerAvailable(), false);
+  } finally { registration.resolve({ consumerTag: 'replacement-consumer' }); await f.dispatcher.close(); }
+});
 async function enqueue(store: Store, jobId = randomUUID()) { const id = randomUUID(); await store.transaction(state => { state.outbox[id] = { id, jobId, createdAt: new Date().toISOString(), publishedAt: null }; }); return id; }
 
 test('shutdown synchronously closes admission and drains HTTP, background, resources and storage exactly once', async () => {

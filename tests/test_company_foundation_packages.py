@@ -69,7 +69,7 @@ class DataTests(unittest.TestCase):
         tree=ast.parse(rows['company_install.py']);assign={n.targets[0].id:n.value for n in tree.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name)}
         self.assertEqual(ast.literal_eval(assign['HOST_CATALOGS']),f.catalogs)
         records=ast.literal_eval(assign['TRUSTED_CODE']);self.assertEqual(set(records),set(B.TRUSTED))
-        self.assertEqual(len(records),10);self.assertIn('company_engine_elf.py',records);self.assertIn(b'[[ true = true ]]',rows['company-install.sh'])
+        self.assertIn('company_engine_elf.py',records);self.assertIn(b'[[ true = true ]]',rows['company-install.sh'])
         self.assertEqual(W.load_trusted(records)['company_host_package_runtime.py'].EVIDENCE_SCOPE,H.EVIDENCE_SCOPE)
     def test_missing_or_mismatched_catalog_cannot_silently_select_latest(self):
         rows=B.assemble(ROOT,'a'*64,reader=lambda p,maximum=131072:p.read_bytes())

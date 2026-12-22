@@ -9,7 +9,7 @@ integrity stop the request. Root and valid local workspace links are excluded;
 their code requires separate source scanning. A private external dependency or
 a forged link marker blocks this check rather than silently reducing coverage.
 
-The checked-in `models/dms-reviewed-public-npm.json` covers the 85 known public
+The checked-in `models/dms-reviewed-public-npm.json` covers the 91 known public
 packages in the DMS reference lock. It grants no package execution, connection
 or release approval. Generated applications cannot extend this company list.
 Review new SDK provenance and public visibility before extending it.
@@ -49,6 +49,14 @@ advisory result at retrieval time. It does not certify package provenance beyond
 the reviewed URL/integrity bindings, private code, source vulnerabilities,
 container/OS packages, feed completeness or release eligibility. Runtime image
 scans and the remaining release gates are still mandatory.
+
+On December 20, 2026, both locks moved to Vite 8.3.8. The platform lock also
+updated glob, minimatch and semver. Review covered registry addresses, hashes,
+package names, versions, declared licenses and installation hooks for the
+33 changed tarballs. Seven new optional packages support Rolldown's WebAssembly
+binding. The updated queries covered 286 platform and 92 DMS public names.
+Neither query returned a Medium or higher advisory. One Low advisory remained
+in the platform results. Recheck both locks before release.
 
 The earlier ordinary `npm audit` attempt remains recorded as rejected before
 execution because it could disclose private workspace metadata. This checker

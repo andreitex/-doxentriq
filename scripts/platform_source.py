@@ -49,7 +49,7 @@ FORBIDDEN_PARTS = frozenset(('.git', '.local', '.aws', '.codex', '.agents',
 REQUIRED_ANCHORS = frozenset((*RUNTIME_ROOT_FILES, 'apps/admin/src/main.tsx',
     'apps/control/src/main.ts', 'packages/core/package.json', 'database/001-platform.sql',
     'services/runtime/go.mod', 'services/runtime/go.sum', 'models/catalog.json',
-    'deploy/compose.yaml', 'scripts/platform_source.py', 'scripts/installation-status.py'))
+    'deploy/compose.yaml', 'scripts/platform_source.py', 'scripts/boot_binding_refresh.py', 'scripts/installation-status.py'))
 GZIP_HEADER = b'\x1f\x8b\x08\x00\x00\x00\x00\x00\x02\xff'
 
 
@@ -215,7 +215,7 @@ class ValidatedPlatform:
 
 def verify_archive(manifest_raw, archive_raw, *, host_manifest_raw, deployment_manifest_raw,
                    host_paths, deployment_paths):
-    """Verify signed byte snapshots and independent44/10 cross-binding in memory.
+    """Verify signed byte snapshots and independent 46/10 cross-binding in memory.
 
     The release verifier owns signature trust and held-original archive lifecycle.
     This function performs no source execution, filesystem extraction or writes.
@@ -224,7 +224,7 @@ def verify_archive(manifest_raw, archive_raw, *, host_manifest_raw, deployment_m
     require(type(archive_raw) is bytes and len(archive_raw) == manifest['archive']['bytes']
             and hashlib.sha256(archive_raw).hexdigest() == manifest['archive']['sha256'])
     by_path = {row['path']: row for row in manifest['files']}
-    _cross_bind(by_path, host_manifest_raw, host_paths, 'COMPANY_SOURCE_BYTES_ONLY', 44)
+    _cross_bind(by_path, host_manifest_raw, host_paths, 'COMPANY_SOURCE_BYTES_ONLY', 46)
     _cross_bind(by_path, deployment_manifest_raw, deployment_paths, 'COMPANY_DEPLOYMENT_BYTES_ONLY', 10)
     files, offset = {}, 0
     expanded = _inflate(archive_raw)

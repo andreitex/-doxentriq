@@ -13,7 +13,7 @@ import time
 BOOTSTRAP='scripts/bootstrap.py'
 STARTUP='scripts/startup_binding.py'
 
-def reconstruct(modules,controller,collaborators,auth,request,request_raw,worker_sha256,parent,*,quota_check=None):
+def reconstruct(modules,controller,collaborators,auth,request,request_raw,worker_sha256,parent,*,quota_check=None,public_check=None):
     """Remeasure original journals/storage after private services have started.
 
     Original SeedStorage(fresh=False) checks retained storage rather than the
@@ -43,7 +43,7 @@ def reconstruct(modules,controller,collaborators,auth,request,request_raw,worker
                 files=B.SeedFiles(collaborators['backend_module'],collaborators['backend'])
                 try:
                     storage=B.SeedStorage(data,root,startup_module=startup,files=files,commands=commands,fresh=False)
-                    active_storage_check(Q,storage,commands,quota_check=quota_check)
+                    active_storage_check(Q,storage,commands,quota_check=quota_check,public_check=public_check)
                     T.configuration_binding(Q,S,B,held,request,files)
                     proposed=T.stage_request(K,request,request_raw,storage,files.records[data]['before']['st_dev'])
                     journals,stages,actual_source=K._expected(V,G,held,proposed)
@@ -68,7 +68,7 @@ def reconstruct(modules,controller,collaborators,auth,request,request_raw,worker
                         Q.require(all(S.read_protected(directory+'/'+name,32768)==raw for name in ('executed.json','verified.json')))
                         RW.confirmed(P,parent,K.STAGE,startup_action,Q.sha(raw))
                         Q.require(all(S.read_protected(name,K.MAX_RECORD)==value for name,value in journals.items()))
-                        active_storage_check(Q,storage,commands,quota_check=quota_check);storage.check();parent.check();V.require_platform_source(held)
+                        active_storage_check(Q,storage,commands,quota_check=quota_check,public_check=public_check);storage.check();parent.check();V.require_platform_source(held)
                 finally:
                     if files.owned:files.close()
                     collaborators['backend'].require_released()

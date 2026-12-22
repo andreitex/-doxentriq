@@ -16,7 +16,9 @@ DATA='/srv/fixture-data';INSTALL=DATA+'/company/host-releases/install-'+'a'*32
 
 def fixture():
     files=H.expected_files(DATA,INSTALL)
-    files.update({'/etc/docker/daemon.json':json.dumps({'data-root':DATA+'/docker','log-driver':'journald'}).encode(),
+    runtime={'path':'/usr/local/bin/runsc','runtimeArgs':['--platform=systrap']}
+    files.update({'/etc/docker/daemon.json':json.dumps({'data-root':DATA+'/docker','log-driver':'journald',
+        'live-restore':False,'runtimes':{'runsc':runtime}}).encode(),
         '/etc/containerd/config.toml':('version = 3\nroot = "'+DATA+'/containerd"\nstate = "/run/containerd"\nimports = []\n[grpc]\naddress = "/run/containerd/containerd.sock"\n').encode(),
         INSTALL+'/scripts/storage-guard.sh':b'# synthetic guard only\n'})
     dev=os.makedev(253,7)
@@ -32,12 +34,16 @@ def fixture():
             RequiresMountsFor=DATA,DropInPaths='/etc/systemd/system/'+name+'.d/autosoft-storage.conf',
             ExecStartPre='{ path=/bin/bash ; argv[]=/bin/bash '+INSTALL+'/scripts/storage-guard.sh ; ignore_errors=no ; pid=0 }',NeedDaemonReload='no')
     units['containerd.service']['ExecStartPre']='{ path=/sbin/modprobe ; argv[]=/sbin/modprobe overlay ; ignore_errors=yes ; pid=0 } '+units['containerd.service']['ExecStartPre']
+    units['docker.socket']=dict(ActiveState='active',SubState='listening',LoadState='loaded',Requires='var-log-journal.mount',
+        After='var-log-journal.mount systemd-cryptsetup@autosoft\\x2ddata.service',RequiresMountsFor=DATA,
+        DropInPaths='/etc/systemd/system/docker.socket.d/autosoft-storage.conf',NeedDaemonReload='no')
     units['var-log-journal.mount']=dict(ActiveState='active',SubState='mounted',LoadState='loaded',Where='/var/log/journal',
         What=DATA+'/journal',Options='bind,nosuid,nodev',FragmentPath='/etc/systemd/system/var-log-journal.mount',NeedDaemonReload='no')
     units['systemd-journal-flush.service']=dict(LoadState='loaded',Requires='var-log-journal.mount',After='var-log-journal.mount',
         DropInPaths='/etc/systemd/system/systemd-journal-flush.service.d/autosoft.conf',NeedDaemonReload='no')
     return dict(data=DATA,root=INSTALL,files=files,directories=directories,mounts=mounts,units=units,
-        daemon=dict(ID='synthetic-daemon',DockerRootDir=DATA+'/docker',LoggingDriver='journald',Plugins={'Log':['journald']},ContainersRunning=0),
+        daemon=dict(ID='synthetic-daemon',DockerRootDir=DATA+'/docker',LoggingDriver='journald',Plugins={'Log':['journald']},
+            Runtimes={'runsc':dict(runtime,status={'org.opencontainers.runtime-spec.features':'{}'})},ContainersRunning=0),
         mapper_device=dev,journal_gid=190,guard_raw=b'# synthetic guard only\n')
 
 class HostPredicates(unittest.TestCase):
@@ -54,6 +60,36 @@ class HostPredicates(unittest.TestCase):
 
     def test_plaintext_or_alternate_docker_root_refused(self):
         self.refuse(lambda a:a['daemon'].update(DockerRootDir='/var/lib/docker'))
+
+    def test_socket_requires_its_own_mount_dependencies(self):
+        for field in ('Requires', 'After', 'RequiresMountsFor', 'DropInPaths', 'SubState'):
+            with self.subTest(field=field):
+                self.refuse(lambda a:a['units']['docker.socket'].update({field:''}))
+        path='/etc/systemd/system/docker.socket.d/autosoft-storage.conf'
+        self.refuse(lambda a:a['files'].__setitem__(path,a['files'][path].split(b'ConditionPath')[0]))
+
+    def test_systemctl_quoted_cryptsetup_name_is_exact(self):
+        dep=r'systemd-cryptsetup@autosoft\x2ddata.service'
+        def display(name):
+            s=dict(fixture()['units']['docker.socket'],SubState='running',
+                   RequiresMountsFor=DATA+' /run/docker.sock',After='var-log-journal.mount '+name)
+            return H.unit_value('docker.socket',''.join(k+'='+v+'\n' for k,v in s.items()).encode())
+        H.validate_socket(DATA,display(json.dumps(dep)))
+        H.validate_socket(DATA,display(dep))
+        for bad in (dep.replace('autosoft','another'), '"'+dep+'"', json.dumps(dep)+'tail',
+                    json.dumps(dep)+' '+dep):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                H.validate_socket(DATA,display(bad))
+
+    def test_disk_and_live_sandbox_must_both_match(self):
+        self.refuse(lambda a:a['daemon'].pop('Runtimes'))
+        self.refuse(lambda a:a['daemon']['Runtimes'].update(runsc={}))
+        self.refuse(lambda a:a['daemon']['Runtimes']['runsc'].update(path='/usr/bin/runc'))
+        self.refuse(lambda a:a['daemon']['Runtimes']['runsc'].update(runtimeArgs=[]))
+        self.refuse(lambda a:a['daemon']['Runtimes']['runsc'].update(options={}))
+        path='/etc/docker/daemon.json'
+        self.refuse(lambda a:a['files'].__setitem__(path,a['files'][path].replace(b'systrap',b'other')))
+        self.refuse(lambda a:a['files'].__setitem__(path,a['files'][path].replace(b'false',b'true')))
 
     def test_containerd_config_root_cannot_leave_encrypted_volume(self):
         self.refuse(lambda a:a['files'].__setitem__('/etc/containerd/config.toml',a['files']['/etc/containerd/config.toml'].replace((DATA+'/containerd').encode(),b'/var/lib/containerd')))
@@ -106,6 +142,38 @@ class HostPredicates(unittest.TestCase):
         value=fixture()['units']['docker.service'];raw=''.join(k+'='+v+'\n' for k,v in value.items()).encode()
         self.assertEqual(H.unit_value('docker.service',raw),value)
         with self.assertRaises(ValueError):H.unit_value('docker.service',raw+b'MainPID=123\n')
+
+    def test_multiple_prestart_lines_keep_the_original_command_order(self):
+        a=fixture()
+        unit='containerd.service'
+        value=a['units'][unit]
+        raw=''.join(k+'='+v+'\n' for k,v in value.items()).replace('} {','}\nExecStartPre={').encode()
+        self.assertEqual(H.unit_value(unit,raw),value)
+        for invalid in (raw+b'ExecStartPre={ extra }\n',raw.replace(b'}\nExecStartPre={',b'}\nExecStartPre='),
+                        raw.replace(b'ExecStartPre=',b'Other=',1),raw+b'MainPID=123\n'):
+            with self.assertRaises(ValueError):H.unit_value(unit,invalid)
+        with self.assertRaises(ValueError):H.unit_value('docker.service',raw)
+        lines=raw.splitlines(keepends=True)
+        first,second=[i for i,row in enumerate(lines) if row.startswith(b'ExecStartPre=')]
+        lines[first],lines[second]=lines[second],lines[first]
+        a['units'][unit]=H.unit_value(unit,b''.join(lines))
+        with self.assertRaises(ValueError):H.validate(**a)
+
+    def test_active_journal_reports_kernel_properties_on_rocky(self):
+        a=fixture()
+        state=a['units']['var-log-journal.mount']
+        state.update(What='/dev/mapper/autosoft-data', Options='rw,nosuid,nodev,relatime,seclabel,prjquota')
+        row=a['mounts']['/var/log/journal']
+        row['options'].append('relatime')
+        row['superOptions'].append('seclabel')
+        H.validate(**a)
+        for field,bad in (('What','/dev/mapper/other'),('Options','rw,nosuid'),('Options','rw,nodev,nosuid,ro'),
+                          ('Options','rw,nodev,nosuid,unmeasured')):
+            changed=copy.deepcopy(a)
+            changed['units']['var-log-journal.mount'][field]=bad
+            with self.assertRaises(ValueError):H.validate(**changed)
+        row['root']='/different'
+        with self.assertRaises(ValueError):H.validate(**a)
 
     def test_running_daemon_arguments_cannot_override_measured_config_roots(self):
         H.daemon_arguments('containerd.service',b'/usr/bin/containerd\0')
