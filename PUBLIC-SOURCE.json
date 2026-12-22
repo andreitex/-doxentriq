@@ -3521,8 +3521,8 @@
     },
     {
       "path": "scripts/test-host-network.py",
-      "sourceSha256": "663bf28202e08334b9a6a18cf31e69f8e1bbf73d2639853e41ad4827f9db441a",
-      "exportSha256": "663bf28202e08334b9a6a18cf31e69f8e1bbf73d2639853e41ad4827f9db441a",
+      "sourceSha256": "79d47a5e1e3d67c67fa0f8d0d3f0899b0ebbc6c2677d096c742597ee0522068c",
+      "exportSha256": "79d47a5e1e3d67c67fa0f8d0d3f0899b0ebbc6c2677d096c742597ee0522068c",
       "transformations": []
     },
     {

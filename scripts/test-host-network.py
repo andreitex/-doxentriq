@@ -42,7 +42,7 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(snapshot['routes'][0]['destination'], '0.0.0.0/0')
 
     def test_lan_and_docker_interface_overlaps_refuse(self):
-        for pool in ('10.23.0.0/16', '172.17.0.0/16'):
+        for pool in ('10.77.0.0/16', '172.17.0.0/16'):
             with self.subTest(pool=pool), self.assertRaises(ValueError):Q.validate_fresh_network_pool(pool, self.snapshot())
 
     def test_vpn_policy_table_and_broad_split_routes_refuse(self):
